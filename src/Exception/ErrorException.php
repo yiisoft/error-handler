@@ -8,10 +8,14 @@ use Exception;
 use ReflectionProperty;
 use Yiisoft\FriendlyException\FriendlyExceptionInterface;
 
+use function array_map;
 use function array_slice;
-use function in_array;
+use function explode;
 use function function_exists;
+use function getenv;
+use function in_array;
 use function ini_get;
+use function is_array;
 
 use const E_COMPILE_ERROR;
 use const E_COMPILE_WARNING;
@@ -170,7 +174,18 @@ class ErrorException extends \ErrorException implements FriendlyExceptionInterfa
             return true;
         }
 
-        // Xdebug 3 and later, proper mode is required
-        return str_contains((string) ini_get('xdebug.mode'), 'develop');
+        // XDEBUG_MODE can override xdebug.mode without changing its INI value.
+        if (version_compare($version, '3.1.0', '>=') && function_exists('xdebug_info')) {
+            $modes = xdebug_info('mode');
+            return is_array($modes) && in_array('develop', $modes, true);
+        }
+
+        // Xdebug 3.0 and installations with xdebug_info() disabled.
+        if (!function_exists('getenv')) {
+            return false;
+        }
+
+        $mode = getenv('XDEBUG_MODE', true) ?: (string) ini_get('xdebug.mode');
+        return in_array('develop', array_map('trim', explode(',', $mode)), true);
     }
 }
