@@ -7,7 +7,7 @@ use Yiisoft\FriendlyException\FriendlyExceptionInterface;
 
 /**
  * @var ServerRequestInterface|null $request
- * @var string|null $verboseCss
+ * @var string|null $verboseCssFile
  * @var string|null $verboseFooterTemplate
  * @var Throwable $throwable
  * @var Throwable $displayThrowable
@@ -33,8 +33,8 @@ $theme = $_COOKIE['yii-exception-theme'] ?? '';
     </title>
     <style>
         <?= file_get_contents(__DIR__ . '/development.css') ?>
-        <?php if ($verboseCss !== null): ?>
-            <?= file_get_contents($verboseCss) ?>
+        <?php if ($verboseCssFile !== null): ?>
+            <?= file_get_contents($verboseCssFile) ?>
         <?php endif ?>
     </style>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700">

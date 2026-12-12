@@ -81,7 +81,7 @@ final class HtmlRendererTest extends TestCase
 
     public function testVerboseCssFollowsBuiltInStyles(): void
     {
-        $renderer = new HtmlRenderer(verboseCss: __DIR__ . '/../Support/verbose.css');
+        $renderer = new HtmlRenderer(verboseCssFile: __DIR__ . '/../Support/verbose.css');
 
         $html = (string) $renderer->renderVerbose(new RuntimeException());
 
@@ -106,7 +106,7 @@ final class HtmlRendererTest extends TestCase
     public function testProductionPageIgnoresVerboseCustomization(): void
     {
         $renderer = new HtmlRenderer(
-            verboseCss: __DIR__ . '/../Support/verbose.css',
+            verboseCssFile: __DIR__ . '/../Support/verbose.css',
             verboseFooterTemplate: __DIR__ . '/../Support/footer.php',
         );
 

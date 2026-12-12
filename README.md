@@ -133,7 +133,7 @@ You can change colors and replace the footer while keeping the built-in layout a
 use Yiisoft\ErrorHandler\Renderer\HtmlRenderer;
 
 $renderer = new HtmlRenderer(
-    verboseCss: __DIR__ . '/templates/custom.css',
+    verboseCssFile: __DIR__ . '/templates/custom.css',
     verboseFooterTemplate: __DIR__ . '/templates/footer.php',
 );
 ```
