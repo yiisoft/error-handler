@@ -8,6 +8,7 @@
 - Bug #194: Fix closure detection in call stack HTML output on PHP 8.4+ (@roxblnfk)
 - Chg #170: Make all parameters of `ErrorException` constructor required (@vjik)
 - New #171: Add `$traceFileMap` parameter to `HtmlRenderer` for mapping file paths in trace links (@WarLikeLaux)
+- Bug #126: Respect `XDEBUG_MODE` overrides when collecting stack traces with Xdebug 3.1 and later (@samdark)
 
 ## 4.3.3 November 25, 2026
 

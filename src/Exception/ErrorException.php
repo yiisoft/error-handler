@@ -12,6 +12,7 @@ use function array_slice;
 use function in_array;
 use function function_exists;
 use function ini_get;
+use function is_array;
 
 use const E_COMPILE_ERROR;
 use const E_COMPILE_WARNING;
@@ -170,7 +171,13 @@ class ErrorException extends \ErrorException implements FriendlyExceptionInterfa
             return true;
         }
 
-        // Xdebug 3 and later, proper mode is required
+        // XDEBUG_MODE can override xdebug.mode without changing its INI value.
+        if (version_compare($version, '3.1.0', '>=')) {
+            $modes = function_exists('xdebug_info') ? xdebug_info('mode') : [];
+            return is_array($modes) && in_array('develop', $modes, true);
+        }
+
+        // Xdebug 3.0 does not expose the active modes.
         return str_contains((string) ini_get('xdebug.mode'), 'develop');
     }
 }
