@@ -241,13 +241,13 @@ final class ErrorHandler
         register_shutdown_function($handler);
     }
 
-    private function logDispatchFailure(Throwable $failure): void
+    private function logDispatchFailure(Throwable $t): void
     {
         try {
-            $this->logger->error('Failed to dispatch ApplicationError.', ['exception' => $failure]);
+            $this->logger->error('Failed to dispatch ApplicationError.', ['exception' => $t]);
         } catch (Throwable) {
             try {
-                error_log('Failed to dispatch ApplicationError: ' . $failure->getMessage());
+                error_log('Failed to dispatch ApplicationError: ' . $t->getMessage());
             } catch (Throwable) {
                 // Shutdown must continue even if PHP's error log is unavailable.
             }
