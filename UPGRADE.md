@@ -32,3 +32,7 @@ application when you upgrade the package from one version to another.
   the attribute. To handle both direct and annotated exceptions, replace `instanceof UserException` with
   `UserException::isUserException($e)`. If you used `catch (UserException $e)`, catch `\Throwable` instead
   and rethrow exceptions that fail this check.
+- If an `ExceptionResponder` callable returns a value that does not implement `ResponseInterface`,
+  the middleware now throws `Yiisoft\ErrorHandler\Exception\InvalidResponseException` instead of `TypeError`.
+  Use `getPrevious()` to retrieve the original exception. If the callable violates its own declared return type,
+  PHP still throws `TypeError` before the middleware receives the value.

@@ -18,6 +18,8 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\StreamInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use TypeError;
+use Yiisoft\ErrorHandler\Exception\InvalidResponseException;
 use Yiisoft\ErrorHandler\Middleware\ExceptionResponder;
 use Yiisoft\Http\Method;
 use Yiisoft\Http\Status;
@@ -62,6 +64,48 @@ final class ExceptionResponderTest extends TestCase
 
         $this->assertSame(Status::CREATED, $response->getStatusCode());
         $this->assertSame('HELLO', $response->getReasonPhrase());
+    }
+
+    public function testCallableReturningStatusCodeReportsMappedParentClass(): void
+    {
+        $middleware = $this->createMiddleware([
+            LogicException::class => static fn(): int => Status::BAD_REQUEST,
+        ]);
+
+        try {
+            $this->process($middleware);
+            $this->fail('Expected an invalid response exception.');
+        } catch (InvalidResponseException $exception) {
+            $this->assertSame(
+                'The response handler for LogicException must return Psr\Http\Message\ResponseInterface, got int.',
+                $exception->getMessage(),
+            );
+            $this->assertInstanceOf(DomainException::class, $exception->getPrevious());
+            $this->assertSame('Invalid response from exception handler', $exception->getName());
+            $this->assertStringContainsString('\DomainException::class => 400', $exception->getSolution());
+            $this->assertStringContainsString('return $factory->createResponse(400)', $exception->getSolution());
+        }
+    }
+
+    public function testCallableReturningNull(): void
+    {
+        $middleware = $this->createMiddleware([
+            DomainException::class => static fn() => null,
+        ]);
+
+        $this->expectException(InvalidResponseException::class);
+        $this->expectExceptionMessage('got null.');
+        $this->process($middleware);
+    }
+
+    public function testCallableViolatingDeclaredReturnType(): void
+    {
+        $middleware = $this->createMiddleware([
+            DomainException::class => static fn(): ResponseInterface => Status::BAD_REQUEST,
+        ]);
+
+        $this->expectException(TypeError::class);
+        $this->process($middleware);
     }
 
     public function testAnotherException(): void

@@ -10,10 +10,12 @@ use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Throwable;
+use Yiisoft\ErrorHandler\Exception\InvalidResponseException;
 use Yiisoft\Injector\Injector;
 
-use function is_int;
+use function get_debug_type;
 use function is_callable;
+use function is_int;
 
 /**
  * `ExceptionResponder` maps certain exceptions to custom responses.
@@ -50,7 +52,8 @@ final class ExceptionResponder implements MiddlewareInterface
      * ]
      * ```
      *
-     * @param callable[]|int[] $exceptionMap A callable that must return a `ResponseInterface` or response status code.
+     * @param array<class-string<Throwable>, callable|int> $exceptionMap Maps exception classes to HTTP status codes
+     * or callables that must return a `ResponseInterface` instance.
      * @param bool $checkResponseBody Whether executing `getBody()` on response needs to be done. It's useful for
      * catching exceptions that can be thrown in the process of body generation.
      */
@@ -61,6 +64,9 @@ final class ExceptionResponder implements MiddlewareInterface
         private readonly bool $checkResponseBody = false,
     ) {}
 
+    /**
+     * @throws InvalidResponseException If a mapped callable returns a value that does not implement `ResponseInterface`.
+     */
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         try {
@@ -76,11 +82,15 @@ final class ExceptionResponder implements MiddlewareInterface
                     }
 
                     if (is_callable($responseHandler)) {
-                        /** @var ResponseInterface */
-                        return $this->injector->invoke($responseHandler, [
+                        $response = $this->injector->invoke($responseHandler, [
                             'exception' => $t,
                             'request' => $request,
                         ]);
+                        if (!$response instanceof ResponseInterface) {
+                            throw new InvalidResponseException($exceptionType, get_debug_type($response), $t);
+                        }
+
+                        return $response;
                     }
                 }
             }
