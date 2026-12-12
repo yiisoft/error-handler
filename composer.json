@@ -49,6 +49,7 @@
         "friendsofphp/php-cs-fixer": "^3.92.5",
         "httpsoft/http-message": "^1.1.6",
         "infection/infection": "^0.29.8 || ^0.35.8",
+        "phpunit/php-code-coverage": "^10.1.16",
         "phpunit/phpunit": "^10.5.51",
         "psr/event-dispatcher": "^1.0",
         "rector/rector": "^2.1.3",

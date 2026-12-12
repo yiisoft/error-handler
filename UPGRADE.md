@@ -9,6 +9,8 @@ application when you upgrade the package from one version to another.
 
 ## Upgrade from 4.x
 
+- If your logger reads `$context['throwable']` from `ErrorHandler` log entries, update it to read
+  `$context['exception']` as specified by PSR-3.
 - Swap the first two positional arguments of `ErrorHandler`. Change `new ErrorHandler($logger, $renderer)`
   to `new ErrorHandler($renderer, $logger)`. Named arguments are unchanged.
   If you previously passed `new NullLogger()`, you can now use `new ErrorHandler($renderer)`.

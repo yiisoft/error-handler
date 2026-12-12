@@ -4,15 +4,23 @@ declare(strict_types=1);
 
 namespace Yiisoft\ErrorHandler\Tests;
 
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\WithoutErrorHandler;
 use PHPUnit\Framework\TestCase;
+use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LogLevel;
 use RuntimeException;
 use Throwable;
 use Yiisoft\ErrorHandler\ErrorHandler;
 use Yiisoft\ErrorHandler\Exception\ErrorException;
+use Yiisoft\ErrorHandler\Renderer\PlainTextRenderer;
+use Yiisoft\ErrorHandler\Tests\Support\PhpSubprocess;
 use Yiisoft\ErrorHandler\ThrowableRendererInterface;
 use Yiisoft\Test\Support\Log\SimpleLogger;
+
+use function restore_error_handler;
+use function restore_exception_handler;
+use function set_exception_handler;
 
 final class ErrorHandlerTest extends TestCase
 {
@@ -39,7 +47,7 @@ final class ErrorHandlerTest extends TestCase
                 [
                     'level' => LogLevel::ERROR,
                     'message' => $throwable->getMessage(),
-                    'context' => ['throwable' => $throwable],
+                    'context' => ['exception' => $throwable],
                 ],
             ],
             $logger->getMessages(),
@@ -105,6 +113,51 @@ final class ErrorHandlerTest extends TestCase
         $this->errorHandler->handle($throwable);
     }
 
+    #[RunInSeparateProcess]
+    public function testDispatchFailureIsLoggedWithThrowableContext(): void
+    {
+        $logger = new SimpleLogger();
+        $failure = new RuntimeException('Dispatch failed.');
+        $dispatcher = $this->createStub(EventDispatcherInterface::class);
+        $dispatcher->method('dispatch')->willThrowException($failure);
+        $handler = new ErrorHandler(new PlainTextRenderer(), $logger, $dispatcher);
+        $this->expectOutputString(ThrowableRendererInterface::DEFAULT_ERROR_MESSAGE);
+        $handler->register();
+        $callback = set_exception_handler(null);
+        restore_exception_handler();
+
+        $callback(new RuntimeException('Application failed.'));
+        restore_exception_handler();
+        restore_error_handler();
+
+        $this->assertSame(
+            [
+                'level' => LogLevel::ERROR,
+                'message' => 'Failed to dispatch ApplicationError.',
+                'context' => ['exception' => $failure],
+            ],
+            $logger->getMessages()[1],
+        );
+    }
+
+    public function testDispatchFailurePreservesOutputAndExitCode(): void
+    {
+        $this->assertDispatchFailureOutput("error: Application failed.\nerror: Failed to dispatch ApplicationError.\n");
+    }
+
+    public function testDispatchFailureFallsBackToPhpErrorLog(): void
+    {
+        $this->assertDispatchFailureOutput(
+            "error: Application failed.\nFailed to dispatch ApplicationError: Dispatch failed.\n",
+            failLogging: true,
+        );
+    }
+
+    public function testShutdownContinuesWhenPhpErrorLogIsDisabled(): void
+    {
+        $this->assertDispatchFailureOutput("error: Application failed.\n", failLogging: true, disableErrorLog: true);
+    }
+
     #[WithoutErrorHandler]
     public function testHandleError(): void
     {
@@ -161,5 +214,26 @@ final class ErrorHandlerTest extends TestCase
         $this->assertSame(self::class, $backtrace[0]['class']);
 
         $this->errorHandler->unregister();
+    }
+
+    private function assertDispatchFailureOutput(
+        string $expectedLog,
+        bool $failLogging = false,
+        bool $disableErrorLog = false,
+    ): void {
+        $options = ['-d', 'error_log='];
+        if ($disableErrorLog) {
+            $options[] = '-ddisable_functions=error_log';
+        }
+
+        [$exitCode, $output, $log] = PhpSubprocess::run(
+            __DIR__ . '/fixtures/dispatch-failure.php',
+            [$failLogging ? 'fail-logging' : 'log'],
+            $options,
+        );
+
+        $this->assertSame(1, $exitCode, $log);
+        $this->assertSame(ThrowableRendererInterface::DEFAULT_ERROR_MESSAGE, $output);
+        $this->assertSame($expectedLog, $log);
     }
 }

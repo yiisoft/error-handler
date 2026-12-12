@@ -227,7 +227,15 @@ In the application middleware stack `Yiisoft\ErrorHandler\Middleware\ExceptionRe
 
 ## Events
 
-- When `ErrorCatcher` catches an error it optionally dispatches `\Yiisoft\ErrorHandler\Event\ApplicationError` event. Instance of `Psr\EventDispatcher\EventDispatcherInterface` must be provided to the `ErrorCatcher`.
+Pass a `Psr\EventDispatcher\EventDispatcherInterface` to `ErrorCatcher` or `ErrorHandler` to receive
+`Yiisoft\ErrorHandler\Event\ApplicationError` events.
+
+- `ErrorCatcher` dispatches the event before creating the error response. If dispatch fails, it passes both
+  exceptions to the response factory in a `CompositeException`.
+- The registered global `ErrorHandler` dispatches the event after rendering an uncaught exception or fatal error.
+  If dispatch fails, it logs the failure separately and continues shutdown without changing the rendered output.
+  If the configured logger throws, the handler tries PHP's error log. The default `NullLogger` discards messages
+  without triggering this fallback.
 
 ## Friendly Exceptions
 

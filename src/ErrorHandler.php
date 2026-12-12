@@ -14,6 +14,7 @@ use Yiisoft\ErrorHandler\Exception\ErrorException;
 use Yiisoft\Http\Status;
 
 use function error_get_last;
+use function error_log;
 use function error_reporting;
 use function function_exists;
 use function http_response_code;
@@ -71,7 +72,7 @@ final class ErrorHandler
         $renderer ??= $this->defaultRenderer;
 
         try {
-            $this->logger->error($t->getMessage(), ['throwable' => $t]);
+            $this->logger->error($t->getMessage(), ['exception' => $t]);
             return $this->debug ? $renderer->renderVerbose($t, $request) : $renderer->render($t, $request);
         } catch (Throwable $t) {
             return new ErrorData((string) $t);
@@ -223,7 +224,12 @@ final class ErrorHandler
 
         /** @psalm-suppress TaintedInput Escaping the output is the renderer's responsibility. */
         echo $this->handle($t);
-        $this->eventDispatcher?->dispatch(new ApplicationError($t));
+
+        try {
+            $this->eventDispatcher?->dispatch(new ApplicationError($t));
+        } catch (Throwable $e) {
+            $this->logDispatchFailure($e);
+        }
 
         $handler = $this->wrapShutdownHandler(
             static function (): void {
@@ -233,6 +239,19 @@ final class ErrorHandler
         );
 
         register_shutdown_function($handler);
+    }
+
+    private function logDispatchFailure(Throwable $t): void
+    {
+        try {
+            $this->logger->error('Failed to dispatch ApplicationError.', ['exception' => $t]);
+        } catch (Throwable) {
+            try {
+                error_log('Failed to dispatch ApplicationError: ' . $t->getMessage());
+            } catch (Throwable) {
+                // Shutdown must continue even if PHP's error log is unavailable.
+            }
+        }
     }
 
     /**
