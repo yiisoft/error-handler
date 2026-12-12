@@ -32,3 +32,6 @@ application when you upgrade the package from one version to another.
   the attribute. To handle both direct and annotated exceptions, replace `instanceof UserException` with
   `UserException::isUserException($e)`. If you used `catch (UserException $e)`, catch `\Throwable` instead
   and rethrow exceptions that fail this check.
+- If you catch `TypeError` when an `ExceptionResponder` callable returns an invalid response,
+  catch `Yiisoft\ErrorHandler\Exception\InvalidResponseException` instead. Use `getPrevious()` to retrieve
+  the original exception.

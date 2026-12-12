@@ -18,6 +18,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\StreamInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Yiisoft\ErrorHandler\Exception\InvalidResponseException;
 use Yiisoft\ErrorHandler\Middleware\ExceptionResponder;
 use Yiisoft\Http\Method;
 use Yiisoft\Http\Status;
@@ -62,6 +63,37 @@ final class ExceptionResponderTest extends TestCase
 
         $this->assertSame(Status::CREATED, $response->getStatusCode());
         $this->assertSame('HELLO', $response->getReasonPhrase());
+    }
+
+    public function testCallableReturningStatusCode(): void
+    {
+        $middleware = $this->createMiddleware([
+            LogicException::class => static fn(): int => Status::BAD_REQUEST,
+        ]);
+
+        try {
+            $this->process($middleware);
+            $this->fail('Expected an invalid response exception.');
+        } catch (InvalidResponseException $exception) {
+            $this->assertSame(
+                'The response handler for LogicException must return Psr\Http\Message\ResponseInterface, got int.',
+                $exception->getMessage(),
+            );
+            $this->assertInstanceOf(DomainException::class, $exception->getPrevious());
+            $this->assertSame('Invalid response from exception handler', $exception->getName());
+            $this->assertStringContainsString('status code directly', $exception->getSolution());
+        }
+    }
+
+    public function testCallableReturningNull(): void
+    {
+        $middleware = $this->createMiddleware([
+            DomainException::class => static fn() => null,
+        ]);
+
+        $this->expectException(InvalidResponseException::class);
+        $this->expectExceptionMessage('got null.');
+        $this->process($middleware);
     }
 
     public function testAnotherException(): void
