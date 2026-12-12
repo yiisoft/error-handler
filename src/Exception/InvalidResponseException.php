@@ -26,7 +26,26 @@ final class InvalidResponseException extends UnexpectedValueException implements
 
     public function getSolution(): string
     {
-        return 'Return a `ResponseInterface` instance from the callable. '
-            . 'If you only need to set the HTTP status, map the exception class to the status code directly.';
+        return <<<'MD'
+            Find the matching entry in the `$exceptionMap` passed to `ExceptionResponder`.
+
+            If you only need an HTTP status code, replace the callable with the code itself.
+
+            ```php
+            [\DomainException::class => 400]
+            ```
+
+            For a custom response, make sure every path through the callable returns a
+            `Psr\Http\Message\ResponseInterface` instance. For example, use the injected response factory
+            to create a response and add a header.
+
+            ```php
+            [
+                \DomainException::class => static function (\Psr\Http\Message\ResponseFactoryInterface $factory) {
+                    return $factory->createResponse(400)->withHeader('Cache-Control', 'no-store');
+                },
+            ]
+            ```
+            MD;
     }
 }
