@@ -16,5 +16,7 @@ application when you upgrade the package from one version to another.
   `traceLink: 'ide://open?file={file}&line={line}'` or a closure that returns a URL or `null`.
   Trace links use zero-based line numbers. For an IDE that expects one-based lines, use a closure
   that adds one when `$line` is non-null.
-  The renderer supplies the link markup and icon. If you passed `$traceLink` positionally, remove the
-  preceding `$traceHeaderLine` argument.
+  The renderer supplies the link markup and icon.
+- If you pass arguments to `HtmlRenderer` positionally, remove the sixth argument (`$traceHeaderLine`).
+  This moves `$traceLink` from seventh to sixth and `$traceFileMap` from eighth to seventh.
+  To configure only the file map, use the named argument `traceFileMap: $map`.
