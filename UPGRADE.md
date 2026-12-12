@@ -25,3 +25,10 @@ application when you upgrade the package from one version to another.
 - If you pass arguments to `HtmlRenderer` positionally, remove the sixth argument (`$traceHeaderLine`).
   This moves `$traceLink` from seventh to sixth and `$traceFileMap` from eighth to seventh.
   To configure only the file map, use the named argument `traceFileMap: $map`.
+- `Yiisoft\ErrorHandler\Exception\ErrorException` is now final. If you extended it to add context,
+  wrap it in your own exception and pass the original as `$previous`.
+- `Yiisoft\ErrorHandler\Exception\UserException` is now final. For custom exceptions, extend `\Exception`
+  and apply `#[UserException]` to each class whose messages are safe to display. Subclasses do not inherit
+  the attribute. To handle both direct and annotated exceptions, replace `instanceof UserException` with
+  `UserException::isUserException($e)`. If you used `catch (UserException $e)`, catch `\Throwable` instead
+  and rethrow exceptions that fail this check.

@@ -18,12 +18,10 @@ use function count;
  * Usage:
  * - throw directly (`throw new UserException(...)`) for explicit user-facing errors;
  * - annotate any exception class with the `#[UserException]` attribute
- *   to mark its messages as user-facing without extending this class.
- *
- * @final
+ *   to mark its messages as user-facing.
  */
 #[Attribute(Attribute::TARGET_CLASS)]
-class UserException extends Exception
+final class UserException extends Exception
 {
     public static function isUserException(Throwable $throwable): bool
     {
