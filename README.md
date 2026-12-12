@@ -138,7 +138,13 @@ $renderer = new HtmlRenderer(
 );
 ```
 
-Both paths are optional and apply only to the built-in development page. Use trusted local files.
+Both paths are optional and apply only to the built-in development page.
+Use trusted local files. Never derive either path from request data or point it at user uploads.
+The renderer inserts CSS verbatim and executes the footer as PHP.
+
+The renderer ignores stream URLs, network share paths, and missing or unreadable files.
+If the footer throws an exception or an error, the renderer discards its output and keeps the built-in footer.
+
 The renderer appends `custom.css` after the [built-in styles](templates/development.css), so you can override
 individual colors for each theme.
 
