@@ -11,6 +11,7 @@
 - Bug #126: Respect `XDEBUG_MODE` overrides when collecting stack traces with Xdebug 3 (@samdark)
 - Chg #152: Remove deprecated `$traceHeaderLine` from `HtmlRenderer` (@samdark)
 - Chg #121: Make the logger optional and move it after the default renderer in `ErrorHandler::__construct()` (@samdark)
+- Chg #144: Make `ErrorException` and `UserException` final (@samdark)
 
 ## 4.3.3 November 25, 2026
 
