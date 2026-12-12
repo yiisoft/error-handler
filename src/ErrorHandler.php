@@ -72,7 +72,7 @@ final class ErrorHandler
         $renderer ??= $this->defaultRenderer;
 
         try {
-            $this->logger->error($t->getMessage(), ['throwable' => $t]);
+            $this->logger->error($t->getMessage(), ['exception' => $t]);
             return $this->debug ? $renderer->renderVerbose($t, $request) : $renderer->render($t, $request);
         } catch (Throwable $t) {
             return new ErrorData((string) $t);
@@ -244,7 +244,7 @@ final class ErrorHandler
     private function logDispatchFailure(Throwable $failure): void
     {
         try {
-            $this->logger->error($failure->getMessage(), ['throwable' => $failure]);
+            $this->logger->error('Failed to dispatch ApplicationError.', ['exception' => $failure]);
         } catch (Throwable) {
             try {
                 error_log('Failed to dispatch ApplicationError: ' . $failure->getMessage());

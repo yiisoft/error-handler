@@ -32,7 +32,7 @@ $dispatcher = new class implements EventDispatcherInterface {
 $logger = new class extends AbstractLogger {
     public function log($level, $message, array $context = []): void
     {
-        if ($context['throwable'] instanceof Error && ($_SERVER['argv'][1] ?? null) === 'fail-logging') {
+        if ($context['exception'] instanceof Error && ($_SERVER['argv'][1] ?? null) === 'fail-logging') {
             throw new RuntimeException('Logging failed.');
         }
         fwrite(\STDERR, "$level: $message\n");

@@ -59,7 +59,7 @@ final class ErrorHandlerTest extends TestCase
                 [
                     'level' => LogLevel::ERROR,
                     'message' => $throwable->getMessage(),
-                    'context' => ['throwable' => $throwable],
+                    'context' => ['exception' => $throwable],
                 ],
             ],
             $logger->getMessages(),
@@ -145,8 +145,8 @@ final class ErrorHandlerTest extends TestCase
         $this->assertSame(
             [
                 'level' => LogLevel::ERROR,
-                'message' => $failure->getMessage(),
-                'context' => ['throwable' => $failure],
+                'message' => 'Failed to dispatch ApplicationError.',
+                'context' => ['exception' => $failure],
             ],
             $logger->getMessages()[1],
         );
@@ -154,7 +154,7 @@ final class ErrorHandlerTest extends TestCase
 
     public function testDispatchFailurePreservesOutputAndExitCode(): void
     {
-        $this->assertDispatchFailureOutput("error: Application failed.\nerror: Dispatch failed.\n");
+        $this->assertDispatchFailureOutput("error: Application failed.\nerror: Failed to dispatch ApplicationError.\n");
     }
 
     public function testDispatchFailureFallsBackToPhpErrorLog(): void
