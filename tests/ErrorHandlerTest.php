@@ -7,9 +7,11 @@ namespace Yiisoft\ErrorHandler\Tests;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\WithoutErrorHandler;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Runner\CodeCoverage;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LogLevel;
 use RuntimeException;
+use SebastianBergmann\CodeCoverage\Data\RawCodeCoverageData;
 use Throwable;
 use Yiisoft\ErrorHandler\ErrorHandler;
 use Yiisoft\ErrorHandler\Exception\ErrorException;
@@ -17,13 +19,19 @@ use Yiisoft\ErrorHandler\Renderer\PlainTextRenderer;
 use Yiisoft\ErrorHandler\ThrowableRendererInterface;
 use Yiisoft\Test\Support\Log\SimpleLogger;
 
+use function file_get_contents;
+use function json_decode;
 use function proc_close;
 use function proc_open;
 use function restore_error_handler;
 use function restore_exception_handler;
 use function set_exception_handler;
 use function stream_get_contents;
+use function sys_get_temp_dir;
+use function tempnam;
+use function unlink;
 
+use const JSON_THROW_ON_ERROR;
 use const PHP_BINARY;
 
 final class ErrorHandlerTest extends TestCase
@@ -229,21 +237,41 @@ final class ErrorHandlerTest extends TestCase
         if ($disableErrorLog) {
             $command[] = '-ddisable_functions=error_log';
         }
+        $coverage = CodeCoverage::instance();
+        if ($coverage->isActive()) {
+            $command[] = '-dpcov.enabled=1';
+            $command[] = '-dxdebug.mode=coverage';
+        }
         $command[] = __DIR__ . '/fixtures/dispatch-failure.php';
-        if ($failLogging) {
-            $command[] = 'fail-logging';
+        $command[] = $failLogging ? 'fail-logging' : 'log';
+        $coverageFile = null;
+        if ($coverage->isActive()) {
+            $coverageFile = tempnam(sys_get_temp_dir(), 'yii-coverage-');
+            $this->assertIsString($coverageFile);
+            $command[] = $coverageFile;
         }
 
-        $process = proc_open(
-            $command,
-            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-            $pipes,
-        );
-        $this->assertIsResource($process);
+        try {
+            $process = proc_open(
+                $command,
+                [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+                $pipes,
+            );
+            $this->assertIsResource($process);
 
-        $output = stream_get_contents($pipes[1]);
-        $log = stream_get_contents($pipes[2]);
-        $exitCode = proc_close($process);
+            $output = stream_get_contents($pipes[1]);
+            $log = stream_get_contents($pipes[2]);
+            $exitCode = proc_close($process);
+
+            if ($coverageFile !== null) {
+                $lines = json_decode(file_get_contents($coverageFile), true, flags: JSON_THROW_ON_ERROR);
+                $coverage->codeCoverage()->append(RawCodeCoverageData::fromXdebugWithoutPathCoverage($lines));
+            }
+        } finally {
+            if ($coverageFile !== null) {
+                unlink($coverageFile);
+            }
+        }
 
         $this->assertSame(1, $exitCode, $log);
         $this->assertSame(ThrowableRendererInterface::DEFAULT_ERROR_MESSAGE, $output);
