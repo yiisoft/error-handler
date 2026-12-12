@@ -64,7 +64,6 @@ final class HtmlRendererTest extends TestCase
         $this->assertStringContainsString('<html', (string) $errorData);
         $this->assertStringNotContainsString(RuntimeException::class, (string) $errorData);
         $this->assertStringNotContainsString($exceptionMessage, (string) $errorData);
-        $this->assertStringContainsString('<div class="version">', (string) $errorData);
     }
 
     public function testVerboseOutput(): void
@@ -80,42 +79,42 @@ final class HtmlRendererTest extends TestCase
         $this->assertStringContainsString('<div class="footer">', (string) $errorData);
     }
 
-    public function testEmptyFooterHtmlHidesFooter(): void
+    public function testVerboseCssFollowsBuiltInStyles(): void
     {
-        $renderer = new HtmlRenderer(footerHtml: '');
+        $renderer = new HtmlRenderer(verboseCss: __DIR__ . '/../Support/verbose.css');
 
         $html = (string) $renderer->renderVerbose(new RuntimeException());
 
-        $this->assertStringNotContainsString('<div class="footer">', $html);
+        $this->assertMatchesRegularExpression(
+            '~<style>.*--page-bg-color: #fff;.*--page-bg-color: ivory; \}\s*</style>~s',
+            $html,
+        );
+        $this->assertStringContainsString('<div class="footer">', $html);
     }
 
-    public function testCustomHtmlPage(): void
+    public function testVerboseFooterTemplateHasAccessToPageContext(): void
+    {
+        $renderer = new HtmlRenderer(verboseFooterTemplate: __DIR__ . '/../Support/footer.php');
+
+        $html = (string) $renderer->renderVerbose(new RuntimeException('<error>'), $this->createServerRequestMock());
+
+        $this->assertStringContainsString('<footer>GET &lt;error&gt;</footer>', $html);
+        $this->assertStringNotContainsString('<div class="footer">', $html);
+        $this->assertStringContainsString('hljs.highlightElement(codeBlocks[i]);', $html);
+    }
+
+    public function testProductionPageIgnoresVerboseCustomization(): void
     {
         $renderer = new HtmlRenderer(
-            additionalCss: 'h1 { color: teal; }',
-            footerHtml: '<footer>Support</footer>',
+            verboseCss: __DIR__ . '/../Support/verbose.css',
+            verboseFooterTemplate: __DIR__ . '/../Support/footer.php',
         );
 
         $html = (string) $renderer->render(new RuntimeException());
 
-        $this->assertMatchesRegularExpression('~<style>.*h1 \{ color: teal; \}\s*</style>~s', $html);
-        $this->assertStringContainsString('<footer>Support</footer>', $html);
-        $this->assertStringNotContainsString('<div class="version">', $html);
-    }
-
-    public function testCustomVerboseHtmlPage(): void
-    {
-        $renderer = new HtmlRenderer(
-            additionalCss: ':root { --page-bg-color: ivory; }',
-            footerHtml: '<footer>Support</footer>',
-        );
-
-        $html = (string) $renderer->renderVerbose(new RuntimeException());
-
-        $this->assertMatchesRegularExpression('~<style>.*--page-bg-color: ivory; \}\s*</style>~s', $html);
-        $this->assertStringContainsString('<footer>Support</footer>', $html);
-        $this->assertStringNotContainsString('<div class="footer">', $html);
-        $this->assertStringContainsString('<script>', $html);
+        $this->assertStringNotContainsString('--page-bg-color: ivory;', $html);
+        $this->assertStringNotContainsString('<footer>', $html);
+        $this->assertStringContainsString('<div class="version">', $html);
     }
 
     public function testVerboseOutputRendersThrowableDescriptionFromDocComment(): void

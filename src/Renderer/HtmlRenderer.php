@@ -162,9 +162,9 @@ final class HtmlRenderer implements ThrowableRendererInterface
      * @param array<string, string> $traceFileMap Map of file path prefixes for trace display and links. Keys are
      * original path prefixes (e.g. container paths), values are replacement prefixes (e.g. host machine paths).
      * Example: `['/app' => '/home/user/project']` maps `/app/src/index.php` to `/home/user/project/src/index.php`.
-     * @param string $additionalCss Trusted CSS appended to the built-in styles on both HTML pages.
-     * @param string|null $footerHtml Trusted HTML that replaces the footer on both built-in pages.
-     * Pass an empty string to hide the footer or `null` to keep the default.
+     * @param string|null $verboseCss Full path to a CSS file appended to the built-in development page styles.
+     * @param string|null $verboseFooterTemplate Full path to a PHP template that replaces the built-in development
+     * page footer.
      *
      * @psalm-param array{
      *   template?: string,
@@ -184,8 +184,8 @@ final class HtmlRenderer implements ThrowableRendererInterface
         ?string $traceHeaderLine = null,
         string|Closure|null $traceLink = null,
         public readonly array $traceFileMap = [],
-        public readonly string $additionalCss = '',
-        public readonly ?string $footerHtml = null,
+        private readonly ?string $verboseCss = null,
+        private readonly ?string $verboseFooterTemplate = null,
     ) {
         $this->markdownParser = new GithubMarkdown();
         $this->markdownParser->html5 = true;
@@ -238,6 +238,8 @@ final class HtmlRenderer implements ThrowableRendererInterface
             $this->renderTemplate($this->verboseTemplate, [
                 'request' => $request,
                 'throwable' => $t,
+                'verboseCss' => $this->verboseCss,
+                'verboseFooterTemplate' => $this->verboseFooterTemplate,
                 'displayThrowable' => $displayThrowable,
                 'exceptionClass' => $displayThrowable::class,
                 'exceptionMessage' => $displayThrowable->getMessage(),

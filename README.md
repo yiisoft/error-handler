@@ -125,24 +125,42 @@ $errorHandler = new ErrorHandler($logger, $renderer);
 For more information about creating your own renders and examples of rendering error data,
 [see here](https://yiisoft.github.io/docs/guide/runtime/handling-errors.html#rendering-error-data).
 
-#### Customizing the HTML error pages
+#### Customizing the development error page
 
-You can change colors and replace the footer on both built-in error pages without copying the templates or JavaScript.
+You can change colors and replace the footer while keeping the built-in layout and JavaScript.
 
 ```php
 use Yiisoft\ErrorHandler\Renderer\HtmlRenderer;
 
 $renderer = new HtmlRenderer(
-    additionalCss: 'h1, header .exception-message { color: #1769aa; }',
-    footerHtml: '<footer><a href="/support">Contact support</a></footer>',
+    verboseCss: __DIR__ . '/templates/custom.css',
+    verboseFooterTemplate: __DIR__ . '/templates/footer.php',
 );
 ```
 
-`additionalCss` goes at the end of the built-in style block. You can also override the
-[development page CSS variables](templates/development.css) for the light and dark themes.
-Omit `footerHtml` to keep each page's default footer or pass an empty string to remove it.
+Both paths are optional and apply only to the built-in development page. Use trusted local files.
+The renderer appends `custom.css` after the [built-in styles](templates/development.css), so you can override
+individual colors for each theme.
 
-The renderer inserts both values verbatim. Use only trusted CSS and HTML.
+```css
+:root { --page-bg-color: ivory; }
+.dark-theme { --page-bg-color: #181818; }
+```
+
+The footer template replaces the entire footer. It has access to the same variables as the
+[development template](templates/development.php), including `$throwable`, the optional `$request`, and the
+renderer as `$this`. For example, you can keep the server link alongside your own documentation link.
+
+```php
+<div class="footer">
+    <?php if ($request !== null): ?>
+        <?= $this->createServerInformationLink($request) ?>
+    <?php endif ?>
+    <a href="/docs/errors">Error handling guide</a>
+</div>
+```
+
+To replace an entire page, pass its PHP template path as `template` for production or `verboseTemplate` for development.
 
 ### Using a factory to create a response
 
