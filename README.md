@@ -227,17 +227,19 @@ In the application middleware stack `Yiisoft\ErrorHandler\Middleware\ExceptionRe
 
 ### Using an invokable exception handler
 
-If `MyExceptionHandler` implements `__invoke(MyNotFoundException $exception): ResponseInterface`,
-use an instance as the callable. `ExceptionResponder` doesn't instantiate a handler from its class name.
+If your handler defines an `__invoke()` method, you can add the handler object directly to the exception map.
+In this example, `ExceptionResponder` calls `$exceptionHandler($exception)` when it catches a `MyNotFoundException`.
 
 ```php
+$exceptionHandler = new MyExceptionHandler();
 $exceptionMap = [
-    MyNotFoundException::class => new MyExceptionHandler(),
+    MyNotFoundException::class => $exceptionHandler,
 ];
 ```
 
-To resolve the handler only when a matching exception is thrown, type-hint it in a closure.
-The injector gets the handler from its container and passes the caught exception as `$exception`.
+`ExceptionResponder` can't create a handler from a class name alone. If you want the container to provide
+the handler, declare it as a parameter of a closure. The injector retrieves the handler from the container
+only when `ExceptionResponder` catches a matching exception.
 
 ```php
 $exceptionMap = [
