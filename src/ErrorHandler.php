@@ -223,7 +223,16 @@ final class ErrorHandler
 
         /** @psalm-suppress TaintedInput Escaping the output is the renderer's responsibility. */
         echo $this->handle($t);
-        $this->eventDispatcher?->dispatch(new ApplicationError($t));
+
+        try {
+            $this->eventDispatcher?->dispatch(new ApplicationError($t));
+        } catch (Throwable $e) {
+            try {
+                $this->logger->error($e->getMessage(), ['throwable' => $e]);
+            } catch (Throwable) {
+                // A logging failure must not interrupt shutdown.
+            }
+        }
 
         $handler = $this->wrapShutdownHandler(
             static function (): void {

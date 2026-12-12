@@ -14,6 +14,12 @@ use Yiisoft\ErrorHandler\Exception\ErrorException;
 use Yiisoft\ErrorHandler\ThrowableRendererInterface;
 use Yiisoft\Test\Support\Log\SimpleLogger;
 
+use function proc_close;
+use function proc_open;
+use function stream_get_contents;
+
+use const PHP_BINARY;
+
 final class ErrorHandlerTest extends TestCase
 {
     private ErrorHandler $errorHandler;
@@ -105,6 +111,16 @@ final class ErrorHandlerTest extends TestCase
         $this->errorHandler->handle($throwable);
     }
 
+    public function testDispatchFailureIsLoggedAfterRendering(): void
+    {
+        $this->assertDispatchFailureOutput("error: Application failed.\nerror: Dispatch failed.\n");
+    }
+
+    public function testDispatchFailureDoesNotInterruptShutdownWhenLoggingFails(): void
+    {
+        $this->assertDispatchFailureOutput("error: Application failed.\n", 'fail-logging');
+    }
+
     #[WithoutErrorHandler]
     public function testHandleError(): void
     {
@@ -161,5 +177,23 @@ final class ErrorHandlerTest extends TestCase
         $this->assertSame(self::class, $backtrace[0]['class']);
 
         $this->errorHandler->unregister();
+    }
+
+    private function assertDispatchFailureOutput(string $expectedLog, string ...$arguments): void
+    {
+        $process = proc_open(
+            [PHP_BINARY, __DIR__ . '/fixtures/dispatch-failure.php', ...$arguments],
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+        );
+        $this->assertIsResource($process);
+
+        $output = stream_get_contents($pipes[1]);
+        $log = stream_get_contents($pipes[2]);
+        $exitCode = proc_close($process);
+
+        $this->assertSame(1, $exitCode, $log);
+        $this->assertSame(ThrowableRendererInterface::DEFAULT_ERROR_MESSAGE, $output);
+        $this->assertSame($expectedLog, $log);
     }
 }
