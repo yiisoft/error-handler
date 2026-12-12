@@ -13,8 +13,10 @@ use Psr\Http\Message\ServerRequestInterface;
 use ReflectionClass;
 use ReflectionObject;
 use RuntimeException;
+use Throwable;
 use Yiisoft\ErrorHandler\CompositeException;
 use Yiisoft\ErrorHandler\Exception\ErrorException;
+use Yiisoft\ErrorHandler\Exception\InvalidResponseException;
 use Yiisoft\ErrorHandler\Renderer\HtmlRenderer;
 use Yiisoft\ErrorHandler\Tests\Support\TestDocBlockException;
 use Yiisoft\ErrorHandler\Tests\Support\TestEmptyDescriptionDocBlockException;
@@ -76,6 +78,53 @@ final class HtmlRendererTest extends TestCase
         $this->assertStringContainsString('<html', (string) $errorData);
         $this->assertStringContainsString(RuntimeException::class, (string) $errorData);
         $this->assertStringContainsString($exceptionMessage, (string) $errorData);
+    }
+
+    public function testAdditionalSolutionsFollowTheFriendlySolutionInProviderOrder(): void
+    {
+        $exception = new InvalidResponseException(RuntimeException::class, 'int', new RuntimeException());
+        $renderer = new HtmlRenderer(solutionProviders: [
+            static fn(Throwable $t): ?string => $t === $exception ? 'Check **configuration**.' : null,
+            static fn(Throwable $t): ?string => null,
+            static fn(Throwable $t): string => '  ',
+            static fn(Throwable $t): Uri => new Uri('https://example.com/help'),
+        ]);
+
+        $result = (string) $renderer->renderVerbose(new CompositeException($exception, new RuntimeException()));
+
+        $this->assertSame(3, substr_count($result, '<div class="exception-description">'));
+        $this->assertMatchesRegularExpression(
+            '~Find the matching entry.*Check <strong>configuration</strong>.*https://example.com/help~s',
+            $result,
+        );
+    }
+
+    public function testFailedProviderPreservesDescriptionAndLaterSolutions(): void
+    {
+        $renderer = new HtmlRenderer(solutionProviders: [
+            static fn(Throwable $t): never => throw new RuntimeException('Provider failed'),
+            static fn(Throwable $t): string => 'Try `composer install`.',
+        ]);
+
+        $result = (string) $renderer->renderVerbose(new TestDocBlockException());
+
+        $this->assertStringContainsString('Test summary with <code>RuntimeException</code>.', $result);
+        $this->assertStringContainsString('Try <code>composer install</code>.', $result);
+    }
+
+    public function testNonVerboseOutputSkipsSolutionProviders(): void
+    {
+        $calls = 0;
+        $renderer = new HtmlRenderer(solutionProviders: [
+            static function (Throwable $t) use (&$calls): string {
+                $calls++;
+                return 'Development only';
+            },
+        ]);
+
+        $renderer->render(new RuntimeException());
+
+        $this->assertSame(0, $calls);
     }
 
     public function testVerboseOutputRendersThrowableDescriptionFromDocComment(): void

@@ -9,6 +9,7 @@ use cebe\markdown\GithubMarkdown;
 use Closure;
 use Psr\Http\Message\ServerRequestInterface;
 use RuntimeException;
+use Stringable;
 use Throwable;
 use Yiisoft\ErrorHandler\CompositeException;
 use Yiisoft\ErrorHandler\ErrorData;
@@ -145,6 +146,8 @@ final class HtmlRenderer implements ThrowableRendererInterface
      * @param array<string, string> $traceFileMap Map of file path prefixes for trace display and links. Keys are
      * original path prefixes (e.g. container paths), values are replacement prefixes (e.g. host machine paths).
      * Example: `['/app' => '/home/user/project']` maps `/app/src/index.php` to `/home/user/project/src/index.php`.
+     * @param array<callable(Throwable): (string|Stringable|null)> $solutionProviders Additional solutions for verbose
+     * output. Each provider returns trusted Markdown for the displayed throwable or null if it has no suggestion.
      *
      * @psalm-param array{
      *   template?: string,
@@ -162,6 +165,7 @@ final class HtmlRenderer implements ThrowableRendererInterface
         ?int $maxTraceLines = null,
         string|Closure|null $traceLink = null,
         public readonly array $traceFileMap = [],
+        private readonly array $solutionProviders = [],
     ) {
         $this->markdownParser = new GithubMarkdown();
         $this->markdownParser->html5 = true;
@@ -215,6 +219,7 @@ final class HtmlRenderer implements ThrowableRendererInterface
                 'exceptionClass' => $displayThrowable::class,
                 'exceptionMessage' => $displayThrowable->getMessage(),
                 'exceptionDescription' => $exceptionDescription,
+                'solutions' => $this->renderSolutions($displayThrowable),
             ]),
             [Header::CONTENT_TYPE => self::CONTENT_TYPE],
         );
@@ -546,6 +551,26 @@ final class HtmlRenderer implements ThrowableRendererInterface
         $anonymousPosition = strpos($value, '@anonymous');
 
         return $anonymousPosition !== false ? substr($value, 0, $anonymousPosition) : $value;
+    }
+
+    /**
+     * @return list<string> Additional solutions rendered as HTML in provider order.
+     */
+    private function renderSolutions(Throwable $throwable): array
+    {
+        $solutions = [];
+        foreach ($this->solutionProviders as $provider) {
+            try {
+                $solution = (string) $provider($throwable);
+                if (trim($solution) !== '') {
+                    $solutions[] = $this->parseMarkdown($solution);
+                }
+            } catch (Throwable) {
+                // A failed suggestion must not hide the original error or prevent other suggestions.
+                continue;
+            }
+        }
+        return $solutions;
     }
 
     /**
