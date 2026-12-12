@@ -75,20 +75,6 @@ final class HtmlRenderer implements ThrowableRendererInterface
     private const CONTENT_TYPE = 'text/html';
 
     /**
-     * @var string|null The trace header line with placeholders to be substituted. Defaults to null.
-     *
-     * The placeholders are {file}, {line} and {icon}. A typical use case is the creation of IDE-specific links,
-     * since when you click on a trace header link, it opens directly in the IDE. You can also insert custom content.
-     *
-     * Example IDE link:
-     *
-     * ```
-     * <a href="ide://open?file={file}&line={line}">{icon}</a>
-     * ```
-     */
-    public readonly ?string $traceHeaderLine;
-
-    /**
      * @psalm-var TraceLinkClosure
      */
     public readonly Closure $traceLinkGenerator;
@@ -138,15 +124,12 @@ final class HtmlRenderer implements ThrowableRendererInterface
      * - verboseTemplate: string, full path of the template file for rendering exceptions with call stack information.
      * - maxSourceLines: int, maximum number of source code lines to be displayed. Defaults to 19.
      * - maxTraceLines: int, maximum number of trace source code lines to be displayed. Defaults to 13.
-     * - traceHeaderLine: string, trace header line with placeholders to be substituted. Defaults to null.
      * @param string|null $template The full path of the template file for rendering exceptions without call stack
      * information.
      * @param string|null $verboseTemplate The full path of the template file for rendering exceptions with call stack
      * information.
      * @param int|null $maxSourceLines The maximum number of source code lines to be displayed. Defaults to 19.
      * @param int|null $maxTraceLines The maximum number of trace source code lines to be displayed. Defaults to 13.
-     * @param string|null $traceHeaderLine Deprecated, use {@see traceLink} instead. The trace header line with
-     * placeholders to be substituted. Defaults to null.
      * @param Closure|string|null $traceLink The trace link. It can be a string with placeholders `file` and `line` to
      * be substituted or a closure that accepts `file` and `line` parameters and returns a string or null. Examples:
      *  - string "ide://open?file={file}&line={line}";
@@ -168,7 +151,6 @@ final class HtmlRenderer implements ThrowableRendererInterface
      *   verboseTemplate?: string,
      *   maxSourceLines?: int,
      *   maxTraceLines?: int,
-     *   traceHeaderLine?: string,
      * } $settings
      * @psalm-param string|TraceLinkClosure|null $traceLink
      */
@@ -178,7 +160,6 @@ final class HtmlRenderer implements ThrowableRendererInterface
         ?string $verboseTemplate = null,
         ?int $maxSourceLines = null,
         ?int $maxTraceLines = null,
-        ?string $traceHeaderLine = null,
         string|Closure|null $traceLink = null,
         public readonly array $traceFileMap = [],
     ) {
@@ -198,9 +179,6 @@ final class HtmlRenderer implements ThrowableRendererInterface
         $this->maxTraceLines = $maxTraceLines
             ?? $settings['maxTraceLines']
             ?? 13;
-        $this->traceHeaderLine = $traceHeaderLine
-            ?? $settings['traceHeaderLine']
-            ?? null;
         $this->traceLinkGenerator = $this->createTraceLinkGenerator($traceLink);
     }
 

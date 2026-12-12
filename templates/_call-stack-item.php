@@ -35,25 +35,16 @@ HTML;
             <?php if ($file !== null): ?>
                 <span class="file-name">
                     <?php
-                    if ($this->traceHeaderLine === null) {
-                        echo "$index. ";
-                        $traceLink = ($this->traceLinkGenerator)($file, $line);
-                        echo $traceLink === null
-                            ? $this->htmlEncode($file)
-                            : sprintf(
-                                '<a href="%s" class="trace-link">%s %s</a>',
-                                $this->htmlEncode($traceLink),
-                                $this->htmlEncode($file),
-                                $icon,
-                            );
-                    } else {
-                        echo "$index. " . $this->htmlEncode($file);
-                        echo strtr($this->traceHeaderLine, [
-                            '{file}' => $file,
-                            '{line}' => (int) $line + 1,
-                            '{icon}' => $icon,
-                        ]);
-                    }
+                    echo "$index. ";
+                    $traceLink = ($this->traceLinkGenerator)($file, $line);
+                    echo $traceLink === null
+                        ? $this->htmlEncode($file)
+                        : sprintf(
+                            '<a href="%s" class="trace-link">%s %s</a>',
+                            $this->htmlEncode($traceLink),
+                            $this->htmlEncode($file),
+                            $icon,
+                        );
                     ?>
                 </span>
             <?php endif ?>
