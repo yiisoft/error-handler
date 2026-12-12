@@ -54,16 +54,16 @@ Creating an error handler:
 use Yiisoft\ErrorHandler\ErrorHandler;
 use Yiisoft\ErrorHandler\Renderer\HtmlRenderer;
 
-/**
- * @var \Psr\Log\LoggerInterface $logger
- */
-
-$errorHandler = new ErrorHandler($logger, new HtmlRenderer());
+$errorHandler = new ErrorHandler(new HtmlRenderer());
 ```
 
-The error handler logs information about the error using any [PSR-3](https://www.php-fig.org/psr/psr-3/)
-compatible logger. If for some reason you do not want to log error information,
-specify an instance of the `\Psr\Log\NullLogger`.
+If you omit the logger, the handler uses `Psr\Log\NullLogger` and discards log messages.
+To log errors, pass a [PSR-3](https://www.php-fig.org/psr/psr-3/) logger as the second argument.
+
+```php
+/** @var \Psr\Log\LoggerInterface $logger */
+$errorHandler = new ErrorHandler(new HtmlRenderer(), $logger);
+```
 
 By default, the error handler is set to production mode and displays no detailed information.
 You can enable and disable debug mode as follows:
@@ -119,7 +119,7 @@ use Yiisoft\ErrorHandler\ErrorHandler;
  * @var \Yiisoft\ErrorHandler\ThrowableRendererInterface $renderer
  */
 
-$errorHandler = new ErrorHandler($logger, $renderer);
+$errorHandler = new ErrorHandler($renderer, $logger);
 ```
 
 For more information about creating your own renders and examples of rendering error data,

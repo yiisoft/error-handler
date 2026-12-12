@@ -23,8 +23,19 @@ final class ErrorHandlerTest extends TestCase
     {
         $this->loggerMock = $this->createMock(LoggerInterface::class);
         $this->throwableRendererMock = $this->createMock(ThrowableRendererInterface::class);
-        $this->errorHandler = new ErrorHandler($this->loggerMock, $this->throwableRendererMock);
+        $this->errorHandler = new ErrorHandler($this->throwableRendererMock, $this->loggerMock);
         $this->errorHandler->memoryReserveSize(0);
+    }
+
+    public function testHandleLogsThrowableWhenLoggerIsProvided(): void
+    {
+        $throwable = new RuntimeException('Something went wrong.');
+        $this->loggerMock
+            ->expects($this->once())
+            ->method('error')
+            ->with($throwable->getMessage(), ['throwable' => $throwable]);
+
+        $this->errorHandler->handle($throwable);
     }
 
     public function testHandleThrowableCallsDefaultRendererWhenNonePassed(): void
