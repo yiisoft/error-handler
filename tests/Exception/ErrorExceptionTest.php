@@ -24,13 +24,20 @@ final class ErrorExceptionTest extends TestCase
         return [
             'develop disabled by environment' => ['develop', 'off', 'createException'],
             'develop enabled by environment' => ['off', 'develop', '__construct'],
+            'without xdebug_info, environment enables develop' => ['off', 'coverage,develop', '__construct', true],
+            'without xdebug_info, environment disables develop' => ['develop', 'off', 'createException', true],
+            'without xdebug_info or override, use INI' => ['develop', '', '__construct', true],
         ];
     }
 
     #[RequiresPhpExtension('xdebug', '>= 3.1')]
     #[DataProvider('xdebugModes')]
-    public function testXdebugModeOverride(string $iniMode, string $environmentMode, string $firstFrame): void
-    {
+    public function testXdebugModeOverride(
+        string $iniMode,
+        string $environmentMode,
+        string $firstFrame,
+        bool $disableInfo = false,
+    ): void {
         // Xdebug reads XDEBUG_MODE only at PHP startup.
         $code = <<<'PHP'
             require 'vendor/autoload.php';
@@ -43,8 +50,14 @@ final class ErrorExceptionTest extends TestCase
             echo createException()->getTrace()[0]['function'] ?? 'empty trace';
             PHP;
 
+        $command = [PHP_BINARY, '-d', "xdebug.mode=$iniMode"];
+        if ($disableInfo) {
+            $command[] = '-d';
+            $command[] = 'disable_functions=xdebug_info';
+        }
+
         $process = proc_open(
-            [PHP_BINARY, '-d', "xdebug.mode=$iniMode", '-r', $code],
+            [...$command, '-r', $code],
             [1 => ['pipe', 'w'], 2 => ['redirect', 1]],
             $pipes,
             dirname(__DIR__, 2),
