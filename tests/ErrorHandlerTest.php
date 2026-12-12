@@ -6,36 +6,44 @@ namespace Yiisoft\ErrorHandler\Tests;
 
 use PHPUnit\Framework\Attributes\WithoutErrorHandler;
 use PHPUnit\Framework\TestCase;
-use Psr\Log\LoggerInterface;
+use Psr\Log\LogLevel;
 use RuntimeException;
 use Throwable;
 use Yiisoft\ErrorHandler\ErrorHandler;
 use Yiisoft\ErrorHandler\Exception\ErrorException;
 use Yiisoft\ErrorHandler\ThrowableRendererInterface;
+use Yiisoft\Test\Support\Log\SimpleLogger;
 
 final class ErrorHandlerTest extends TestCase
 {
     private ErrorHandler $errorHandler;
-    private LoggerInterface $loggerMock;
     private ThrowableRendererInterface $throwableRendererMock;
 
     protected function setUp(): void
     {
-        $this->loggerMock = $this->createMock(LoggerInterface::class);
         $this->throwableRendererMock = $this->createMock(ThrowableRendererInterface::class);
-        $this->errorHandler = new ErrorHandler($this->throwableRendererMock, $this->loggerMock);
+        $this->errorHandler = new ErrorHandler($this->throwableRendererMock);
         $this->errorHandler->memoryReserveSize(0);
     }
 
     public function testHandleLogsThrowableWhenLoggerIsProvided(): void
     {
+        $logger = new SimpleLogger();
+        $handler = new ErrorHandler($this->throwableRendererMock, $logger);
         $throwable = new RuntimeException('Something went wrong.');
-        $this->loggerMock
-            ->expects($this->once())
-            ->method('error')
-            ->with($throwable->getMessage(), ['throwable' => $throwable]);
 
-        $this->errorHandler->handle($throwable);
+        $handler->handle($throwable);
+
+        $this->assertSame(
+            [
+                [
+                    'level' => LogLevel::ERROR,
+                    'message' => $throwable->getMessage(),
+                    'context' => ['throwable' => $throwable],
+                ],
+            ],
+            $logger->getMessages(),
+        );
     }
 
     public function testHandleThrowableCallsDefaultRendererWhenNonePassed(): void
