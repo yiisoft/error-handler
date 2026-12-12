@@ -125,6 +125,25 @@ $errorHandler = new ErrorHandler($logger, $renderer);
 For more information about creating your own renders and examples of rendering error data,
 [see here](https://yiisoft.github.io/docs/guide/runtime/handling-errors.html#rendering-error-data).
 
+#### Customizing the HTML error pages
+
+You can change colors and replace the footer on both built-in error pages without copying the templates or JavaScript.
+
+```php
+use Yiisoft\ErrorHandler\Renderer\HtmlRenderer;
+
+$renderer = new HtmlRenderer(
+    additionalCss: 'h1, header .exception-message { color: #1769aa; }',
+    footerHtml: '<footer><a href="/support">Contact support</a></footer>',
+);
+```
+
+`additionalCss` goes at the end of the built-in style block. You can also override the
+[development page CSS variables](templates/development.css) for the light and dark themes.
+Omit `footerHtml` to keep each page's default footer or pass an empty string to remove it.
+
+The renderer inserts both values verbatim. Use only trusted CSS and HTML.
+
 ### Using a factory to create a response
 
 `Yiisoft\ErrorHandler\ThrowableResponseFactory` renders `Throwable` object and produces a response according to the content type provided by the client.

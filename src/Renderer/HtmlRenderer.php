@@ -162,6 +162,9 @@ final class HtmlRenderer implements ThrowableRendererInterface
      * @param array<string, string> $traceFileMap Map of file path prefixes for trace display and links. Keys are
      * original path prefixes (e.g. container paths), values are replacement prefixes (e.g. host machine paths).
      * Example: `['/app' => '/home/user/project']` maps `/app/src/index.php` to `/home/user/project/src/index.php`.
+     * @param string $additionalCss Trusted CSS appended to the built-in styles on both HTML pages.
+     * @param string|null $footerHtml Trusted HTML that replaces the footer on both built-in pages.
+     * Pass an empty string to hide the footer or `null` to keep the default.
      *
      * @psalm-param array{
      *   template?: string,
@@ -181,6 +184,8 @@ final class HtmlRenderer implements ThrowableRendererInterface
         ?string $traceHeaderLine = null,
         string|Closure|null $traceLink = null,
         public readonly array $traceFileMap = [],
+        public readonly string $additionalCss = '',
+        public readonly ?string $footerHtml = null,
     ) {
         $this->markdownParser = new GithubMarkdown();
         $this->markdownParser->html5 = true;

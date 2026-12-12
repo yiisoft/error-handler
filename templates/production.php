@@ -59,6 +59,7 @@ if (UserException::isUserException($throwable)) {
             padding-top: 1em;
             margin-bottom: 1em;
         }
+        <?= $this->additionalCss ?>
     </style>
 </head>
 
@@ -71,8 +72,12 @@ if (UserException::isUserException($throwable)) {
     <p>
         Please contact us if you think this is a server error. Thank you.
     </p>
+<?php if ($this->footerHtml === null): ?>
     <div class="version">
         <?= date('Y-m-d H:i:s') ?>
     </div>
+<?php else: ?>
+    <?= $this->footerHtml ?>
+<?php endif; ?>
 </body>
 </html>
