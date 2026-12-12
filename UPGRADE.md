@@ -9,6 +9,11 @@ application when you upgrade the package from one version to another.
 
 ## Upgrade from 4.x
 
+- Swap the first two positional arguments of `ErrorHandler`. Change `new ErrorHandler($logger, $renderer)`
+  to `new ErrorHandler($renderer, $logger)`. Named arguments are unchanged.
+  If you previously passed `new NullLogger()`, you can now use `new ErrorHandler($renderer)`.
+  If you rely on autowiring, make sure your container provides `Psr\Log\LoggerInterface`.
+  Without a logger, the handler renders errors without logging them.
 - `Yiisoft\ErrorHandler\Factory\ThrowableResponseFactory` was removed, use
   `Yiisoft\ErrorHandler\ThrowableResponseFactory` instead.
 - `Yiisoft\ErrorHandler\Renderer\HtmlRenderer` no longer accepts `$traceHeaderLine` as a constructor argument

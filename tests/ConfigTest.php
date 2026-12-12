@@ -7,6 +7,7 @@ namespace Yiisoft\ErrorHandler\Tests;
 use PHPUnit\Framework\TestCase;
 use Yiisoft\Di\Container;
 use Yiisoft\Di\ContainerConfig;
+use Yiisoft\ErrorHandler\ErrorHandler;
 use Yiisoft\ErrorHandler\Renderer\HtmlRenderer;
 use Yiisoft\ErrorHandler\ThrowableRendererInterface;
 
@@ -21,6 +22,13 @@ final class ConfigTest extends TestCase
         $throwableRenderer = $container->get(ThrowableRendererInterface::class);
 
         $this->assertInstanceOf(HtmlRenderer::class, $throwableRenderer);
+    }
+
+    public function testWebContainerResolvesErrorHandlerWithoutLogger(): void
+    {
+        $container = $this->createContainer('web');
+
+        $this->assertInstanceOf(ErrorHandler::class, $container->get(ErrorHandler::class));
     }
 
     private function createContainer(?string $postfix = null): Container
