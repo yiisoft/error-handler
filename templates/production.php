@@ -78,6 +78,6 @@ if (UserException::isUserException($throwable)) {
     </div>
 <?php else: ?>
     <?= $this->footerHtml ?>
-<?php endif; ?>
+<?php endif ?>
 </body>
 </html>

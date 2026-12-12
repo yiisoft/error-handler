@@ -195,7 +195,7 @@ $theme = $_COOKIE['yii-exception-theme'] ?? '';
     </div>
 <?php else: ?>
     <?= $this->footerHtml ?>
-<?php endif; ?>
+<?php endif ?>
 </main>
 
 <script>
