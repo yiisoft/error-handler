@@ -4,18 +4,24 @@ declare(strict_types=1);
 
 namespace Yiisoft\ErrorHandler\Tests;
 
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\WithoutErrorHandler;
 use PHPUnit\Framework\TestCase;
+use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LogLevel;
 use RuntimeException;
 use Throwable;
 use Yiisoft\ErrorHandler\ErrorHandler;
 use Yiisoft\ErrorHandler\Exception\ErrorException;
+use Yiisoft\ErrorHandler\Renderer\PlainTextRenderer;
 use Yiisoft\ErrorHandler\ThrowableRendererInterface;
 use Yiisoft\Test\Support\Log\SimpleLogger;
 
 use function proc_close;
 use function proc_open;
+use function restore_error_handler;
+use function restore_exception_handler;
+use function set_exception_handler;
 use function stream_get_contents;
 
 use const PHP_BINARY;
@@ -111,14 +117,49 @@ final class ErrorHandlerTest extends TestCase
         $this->errorHandler->handle($throwable);
     }
 
-    public function testDispatchFailureIsLoggedAfterRendering(): void
+    #[RunInSeparateProcess]
+    public function testDispatchFailureIsLoggedWithThrowableContext(): void
+    {
+        $logger = new SimpleLogger();
+        $failure = new RuntimeException('Dispatch failed.');
+        $dispatcher = $this->createStub(EventDispatcherInterface::class);
+        $dispatcher->method('dispatch')->willThrowException($failure);
+        $handler = new ErrorHandler(new PlainTextRenderer(), $logger, $dispatcher);
+        $this->expectOutputString(ThrowableRendererInterface::DEFAULT_ERROR_MESSAGE);
+        $handler->register();
+        $callback = set_exception_handler(null);
+        restore_exception_handler();
+
+        $callback(new RuntimeException('Application failed.'));
+        restore_exception_handler();
+        restore_error_handler();
+
+        $this->assertSame(
+            [
+                'level' => LogLevel::ERROR,
+                'message' => $failure->getMessage(),
+                'context' => ['throwable' => $failure],
+            ],
+            $logger->getMessages()[1],
+        );
+    }
+
+    public function testDispatchFailurePreservesOutputAndExitCode(): void
     {
         $this->assertDispatchFailureOutput("error: Application failed.\nerror: Dispatch failed.\n");
     }
 
-    public function testDispatchFailureDoesNotInterruptShutdownWhenLoggingFails(): void
+    public function testDispatchFailureFallsBackToPhpErrorLog(): void
     {
-        $this->assertDispatchFailureOutput("error: Application failed.\n", 'fail-logging');
+        $this->assertDispatchFailureOutput(
+            "error: Application failed.\nFailed to dispatch ApplicationError: Dispatch failed.\n",
+            failLogging: true,
+        );
+    }
+
+    public function testShutdownContinuesWhenPhpErrorLogIsDisabled(): void
+    {
+        $this->assertDispatchFailureOutput("error: Application failed.\n", failLogging: true, disableErrorLog: true);
     }
 
     #[WithoutErrorHandler]
@@ -179,10 +220,22 @@ final class ErrorHandlerTest extends TestCase
         $this->errorHandler->unregister();
     }
 
-    private function assertDispatchFailureOutput(string $expectedLog, string ...$arguments): void
-    {
+    private function assertDispatchFailureOutput(
+        string $expectedLog,
+        bool $failLogging = false,
+        bool $disableErrorLog = false,
+    ): void {
+        $command = [PHP_BINARY, '-d', 'error_log='];
+        if ($disableErrorLog) {
+            $command[] = '-ddisable_functions=error_log';
+        }
+        $command[] = __DIR__ . '/fixtures/dispatch-failure.php';
+        if ($failLogging) {
+            $command[] = 'fail-logging';
+        }
+
         $process = proc_open(
-            [PHP_BINARY, __DIR__ . '/fixtures/dispatch-failure.php', ...$arguments],
+            $command,
             [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes,
         );

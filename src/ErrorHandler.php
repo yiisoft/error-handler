@@ -14,6 +14,7 @@ use Yiisoft\ErrorHandler\Exception\ErrorException;
 use Yiisoft\Http\Status;
 
 use function error_get_last;
+use function error_log;
 use function error_reporting;
 use function function_exists;
 use function http_response_code;
@@ -227,11 +228,7 @@ final class ErrorHandler
         try {
             $this->eventDispatcher?->dispatch(new ApplicationError($t));
         } catch (Throwable $e) {
-            try {
-                $this->logger->error($e->getMessage(), ['throwable' => $e]);
-            } catch (Throwable) {
-                // A logging failure must not interrupt shutdown.
-            }
+            $this->logDispatchFailure($e);
         }
 
         $handler = $this->wrapShutdownHandler(
@@ -242,6 +239,19 @@ final class ErrorHandler
         );
 
         register_shutdown_function($handler);
+    }
+
+    private function logDispatchFailure(Throwable $failure): void
+    {
+        try {
+            $this->logger->error($failure->getMessage(), ['throwable' => $failure]);
+        } catch (Throwable) {
+            try {
+                error_log('Failed to dispatch ApplicationError: ' . $failure->getMessage());
+            } catch (Throwable) {
+                // Shutdown must continue even if PHP's error log is unavailable.
+            }
+        }
     }
 
     /**
