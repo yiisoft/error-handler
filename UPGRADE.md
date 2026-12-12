@@ -11,3 +11,12 @@ application when you upgrade the package from one version to another.
 
 - `Yiisoft\ErrorHandler\Factory\ThrowableResponseFactory` was removed, use
   `Yiisoft\ErrorHandler\ThrowableResponseFactory` instead.
+- `Yiisoft\ErrorHandler\Renderer\HtmlRenderer` no longer accepts `$traceHeaderLine` as a constructor argument
+  or a settings array key. The public property was also removed. Pass a URL template such as
+  `traceLink: 'ide://open?file={file}&line={line}'` or a closure that returns a URL or `null`.
+  Trace links use zero-based line numbers. For an IDE that expects one-based lines, use a closure
+  that adds one when `$line` is non-null.
+  The renderer supplies the link markup and icon.
+- If you pass arguments to `HtmlRenderer` positionally, remove the sixth argument (`$traceHeaderLine`).
+  This moves `$traceLink` from seventh to sixth and `$traceFileMap` from eighth to seventh.
+  To configure only the file map, use the named argument `traceFileMap: $map`.

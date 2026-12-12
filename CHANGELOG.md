@@ -9,6 +9,7 @@
 - Chg #170: Make all parameters of `ErrorException` constructor required (@vjik)
 - New #171: Add `$traceFileMap` parameter to `HtmlRenderer` for mapping file paths in trace links (@WarLikeLaux)
 - Bug #126: Respect `XDEBUG_MODE` overrides when collecting stack traces with Xdebug 3 (@samdark)
+- Chg #152: Remove deprecated `$traceHeaderLine` from `HtmlRenderer` (@samdark)
 
 ## 4.3.3 November 25, 2026
 
