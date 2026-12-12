@@ -225,6 +225,31 @@ $response = $exceptionResponder->process($request, $handler);
 In the application middleware stack `Yiisoft\ErrorHandler\Middleware\ExceptionResponder` must be placed before
 `Yiisoft\ErrorHandler\Middleware\ErrorCatcher`.
 
+### Using an invokable exception handler
+
+If your handler defines an `__invoke()` method, you can add the handler object directly to the exception map.
+In this example, `ExceptionResponder` calls `$exceptionHandler($exception)` when it catches a `MyNotFoundException`.
+
+```php
+$exceptionHandler = new MyExceptionHandler();
+$exceptionMap = [
+    MyNotFoundException::class => $exceptionHandler,
+];
+```
+
+`ExceptionResponder` can't create a handler from a class name alone. If you want the container to provide
+the handler, declare it as a parameter of a closure. The injector retrieves the handler from the container
+only when `ExceptionResponder` catches a matching exception.
+
+```php
+$exceptionMap = [
+    MyNotFoundException::class => static fn (
+        MyExceptionHandler $handler,
+        MyNotFoundException $exception,
+    ) => $handler($exception),
+];
+```
+
 ## Events
 
 Pass a `Psr\EventDispatcher\EventDispatcherInterface` to `ErrorCatcher` or `ErrorHandler` to receive
