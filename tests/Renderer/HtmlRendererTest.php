@@ -102,7 +102,9 @@ final class HtmlRendererTest extends TestCase
     public function testFailedProviderPreservesDescriptionAndLaterSolutions(): void
     {
         $renderer = new HtmlRenderer(solutionProviders: [
-            static fn(Throwable $t): never => throw new RuntimeException('Provider failed'),
+            static function (Throwable $t): never {
+                throw new RuntimeException('Provider failed');
+            },
             static fn(Throwable $t): string => 'Try `composer install`.',
         ]);
 
