@@ -31,6 +31,7 @@ use Yiisoft\ErrorHandler\Tests\Support\TestUnsafeDocBlockException;
 use Yiisoft\ErrorHandler\Tests\Support\TestUnsafeMarkdownDocBlockException;
 
 use function dirname;
+use function explode;
 use function file_exists;
 use function file_put_contents;
 use function fopen;
@@ -78,6 +79,90 @@ final class HtmlRendererTest extends TestCase
         $this->assertStringContainsString('<html', (string) $errorData);
         $this->assertStringContainsString(RuntimeException::class, (string) $errorData);
         $this->assertStringContainsString($exceptionMessage, (string) $errorData);
+        $this->assertStringContainsString('<div class="footer">', (string) $errorData);
+    }
+
+    public function testVerboseCssFollowsBuiltInStyles(): void
+    {
+        $renderer = new HtmlRenderer(verboseCssFile: __DIR__ . '/../Support/verbose.css');
+
+        $html = (string) $renderer->renderVerbose(new RuntimeException());
+
+        $this->assertMatchesRegularExpression(
+            '~<style>.*--page-bg-color: #fff;.*--page-bg-color: ivory; \}\s*</style>~s',
+            $html,
+        );
+        $this->assertStringContainsString('<div class="footer">', $html);
+    }
+
+    public function testVerboseFooterTemplateHasAccessToPageContext(): void
+    {
+        $renderer = new HtmlRenderer(verboseFooterTemplate: __DIR__ . '/../Support/footer.php');
+
+        $html = (string) $renderer->renderVerbose(new RuntimeException('<error>'), $this->createServerRequestMock());
+
+        $this->assertStringContainsString('<footer>GET &lt;error&gt;</footer>', $html);
+        $this->assertStringNotContainsString('<div class="footer">', $html);
+        $this->assertStringContainsString('hljs.highlightElement(codeBlocks[i]);', $html);
+    }
+
+    public function testMissingVerboseFilesKeepBuiltInPage(): void
+    {
+        $renderer = new HtmlRenderer(
+            verboseCssFile: __DIR__ . '/missing.css',
+            verboseFooterTemplate: __DIR__ . '/missing.php',
+        );
+
+        $html = (string) $renderer->renderVerbose(new RuntimeException('Original error'));
+
+        $this->assertStringContainsString('Original error', $html);
+        $this->assertStringContainsString('--page-bg-color: #fff;', $html);
+        $this->assertStringContainsString('<div class="footer">', $html);
+    }
+
+    public function testVerboseFilesIgnoreStreamWrappers(): void
+    {
+        $renderer = new HtmlRenderer(
+            verboseCssFile: 'file://' . __DIR__ . '/../Support/verbose.css',
+            verboseFooterTemplate: 'file://' . __DIR__ . '/../Support/footer.php',
+        );
+
+        $html = (string) $renderer->renderVerbose(new RuntimeException());
+
+        [$head] = explode('</head>', $html, 2);
+        $this->assertStringNotContainsString('--page-bg-color: ivory;', $head);
+        $this->assertStringContainsString('<div class="footer">', $html);
+    }
+
+    public function testFailingVerboseFooterDiscardsPartialOutput(): void
+    {
+        $path = self::CUSTOM_SETTING['verboseTemplate'];
+        $this->createTestTemplate($path, '<footer>Incomplete<?php throw $throwable;');
+        $renderer = new HtmlRenderer(
+            verboseCssFile: __DIR__ . '/../Support/verbose.css',
+            verboseFooterTemplate: $path,
+        );
+
+        $html = (string) $renderer->renderVerbose(new RuntimeException('Original error'));
+
+        $this->assertStringContainsString('Original error', $html);
+        $this->assertStringContainsString('--page-bg-color: ivory;', $html);
+        $this->assertStringNotContainsString('<footer>Incomplete', $html);
+        $this->assertStringContainsString('<div class="footer">', $html);
+    }
+
+    public function testProductionPageIgnoresVerboseCustomization(): void
+    {
+        $renderer = new HtmlRenderer(
+            verboseCssFile: __DIR__ . '/../Support/verbose.css',
+            verboseFooterTemplate: __DIR__ . '/../Support/footer.php',
+        );
+
+        $html = (string) $renderer->render(new RuntimeException());
+
+        $this->assertStringNotContainsString('--page-bg-color: ivory;', $html);
+        $this->assertStringNotContainsString('<footer>', $html);
+        $this->assertStringContainsString('<div class="version">', $html);
     }
 
     public function testAdditionalSolutionsFollowTheFriendlySolutionInProviderOrder(): void
