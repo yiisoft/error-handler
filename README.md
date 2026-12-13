@@ -125,6 +125,49 @@ $errorHandler = new ErrorHandler($renderer, $logger);
 For more information about creating your own renders and examples of rendering error data,
 [see here](https://yiisoft.github.io/docs/guide/runtime/handling-errors.html#rendering-error-data).
 
+#### Customizing the development error page
+
+You can change colors and replace the footer while keeping the built-in layout and JavaScript.
+
+```php
+use Yiisoft\ErrorHandler\Renderer\HtmlRenderer;
+
+$renderer = new HtmlRenderer(
+    verboseCssFile: __DIR__ . '/templates/custom.css',
+    verboseFooterTemplate: __DIR__ . '/templates/footer.php',
+);
+```
+
+Both paths are optional and apply only to the built-in development page.
+Use trusted local files. Never derive either path from request data or point it at user uploads.
+The renderer inserts CSS verbatim and executes the footer as PHP.
+
+The renderer ignores stream URLs, network share paths, and missing or unreadable files.
+If the footer throws an exception or an error, the renderer discards its output and keeps the built-in footer.
+
+The renderer appends `custom.css` after the [built-in styles](templates/development.css), so you can override
+individual colors for each theme.
+
+```css
+:root { --page-bg-color: ivory; }
+.dark-theme { --page-bg-color: #181818; }
+```
+
+The footer template replaces the entire footer. It has access to the same variables as the
+[development template](templates/development.php), including `$throwable`, the optional `$request`, and the
+renderer as `$this`. For example, you can keep the server link alongside your own documentation link.
+
+```php
+<div class="footer">
+    <?php if ($request !== null): ?>
+        <?= $this->createServerInformationLink($request) ?>
+    <?php endif ?>
+    <a href="/docs/errors">Error handling guide</a>
+</div>
+```
+
+To replace an entire page, pass its PHP template path as `template` for production or `verboseTemplate` for development.
+
 ### Using a factory to create a response
 
 `Yiisoft\ErrorHandler\ThrowableResponseFactory` renders `Throwable` object and produces a response according to the content type provided by the client.

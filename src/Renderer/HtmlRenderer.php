@@ -26,6 +26,7 @@ use function dirname;
 use function extract;
 use function file;
 use function file_exists;
+use function file_get_contents;
 use function func_get_arg;
 use function glob;
 use function htmlspecialchars;
@@ -34,6 +35,7 @@ use function is_array;
 use function is_bool;
 use function is_file;
 use function is_object;
+use function is_readable;
 use function is_resource;
 use function is_string;
 use function ksort;
@@ -51,6 +53,7 @@ use function preg_replace;
 use function preg_replace_callback;
 use function preg_split;
 use function rtrim;
+use function str_contains;
 use function str_replace;
 use function str_starts_with;
 use function stripos;
@@ -145,6 +148,9 @@ final class HtmlRenderer implements ThrowableRendererInterface
      * @param array<string, string> $traceFileMap Map of file path prefixes for trace display and links. Keys are
      * original path prefixes (e.g. container paths), values are replacement prefixes (e.g. host machine paths).
      * Example: `['/app' => '/home/user/project']` maps `/app/src/index.php` to `/home/user/project/src/index.php`.
+     * @param string|null $verboseCssFile Path to a trusted local CSS file appended to the development page styles.
+     * @param string|null $verboseFooterTemplate Path to a trusted local PHP template that replaces the development
+     * page footer.
      *
      * @psalm-param array{
      *   template?: string,
@@ -162,6 +168,8 @@ final class HtmlRenderer implements ThrowableRendererInterface
         ?int $maxTraceLines = null,
         string|Closure|null $traceLink = null,
         public readonly array $traceFileMap = [],
+        private readonly ?string $verboseCssFile = null,
+        private readonly ?string $verboseFooterTemplate = null,
     ) {
         $this->markdownParser = new GithubMarkdown();
         $this->markdownParser->html5 = true;
@@ -207,15 +215,33 @@ final class HtmlRenderer implements ThrowableRendererInterface
             $exceptionDescription = $this->parseMarkdown($exceptionDescription);
         }
 
+        $parameters = [
+            'request' => $request,
+            'throwable' => $t,
+            'displayThrowable' => $displayThrowable,
+            'exceptionClass' => $displayThrowable::class,
+            'exceptionMessage' => $displayThrowable->getMessage(),
+            'exceptionDescription' => $exceptionDescription,
+        ];
+
+        if ($this->verboseTemplate === $this->defaultTemplatePath . '/development.php') {
+            $cssFile = self::resolveLocalFile($this->verboseCssFile);
+            $footerTemplate = self::resolveLocalFile($this->verboseFooterTemplate);
+            $footer = null;
+            if ($footerTemplate !== null) {
+                try {
+                    $footer = $this->renderTemplate($footerTemplate, $parameters);
+                } catch (Throwable) {
+                    // Keep the original error visible even if the custom footer fails.
+                }
+            }
+
+            $parameters['footer'] = $footer;
+            $parameters['additionalCss'] = $cssFile === null ? null : (string) @file_get_contents($cssFile);
+        }
+
         return new ErrorData(
-            $this->renderTemplate($this->verboseTemplate, [
-                'request' => $request,
-                'throwable' => $t,
-                'displayThrowable' => $displayThrowable,
-                'exceptionClass' => $displayThrowable::class,
-                'exceptionMessage' => $displayThrowable->getMessage(),
-                'exceptionDescription' => $exceptionDescription,
-            ]),
+            $this->renderTemplate($this->verboseTemplate, $parameters),
             [Header::CONTENT_TYPE => self::CONTENT_TYPE],
         );
     }
@@ -546,6 +572,22 @@ final class HtmlRenderer implements ThrowableRendererInterface
         $anonymousPosition = strpos($value, '@anonymous');
 
         return $anonymousPosition !== false ? substr($value, 0, $anonymousPosition) : $value;
+    }
+
+    private static function resolveLocalFile(?string $path): ?string
+    {
+        if (
+            $path === null
+            || $path === ''
+            || str_contains($path, "\0")
+            || str_contains($path, '://')
+            || str_starts_with(str_replace('\\', '/', $path), '//')
+        ) {
+            return null;
+        }
+
+        $file = @realpath($path);
+        return $file !== false && is_file($file) && is_readable($file) ? $file : null;
     }
 
     /**

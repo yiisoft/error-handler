@@ -7,6 +7,8 @@ use Yiisoft\FriendlyException\FriendlyExceptionInterface;
 
 /**
  * @var ServerRequestInterface|null $request
+ * @var string|null $additionalCss
+ * @var string|null $footer
  * @var Throwable $throwable
  * @var Throwable $displayThrowable
  * @var string $exceptionClass
@@ -31,6 +33,7 @@ $theme = $_COOKIE['yii-exception-theme'] ?? '';
     </title>
     <style>
         <?= file_get_contents(__DIR__ . '/development.css') ?>
+        <?= $additionalCss ?? '' ?>
     </style>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700">
     <noscript>
@@ -146,6 +149,9 @@ $theme = $_COOKIE['yii-exception-theme'] ?? '';
             </div>
         </div>
     <?php endif ?>
+<?php if (isset($footer)): ?>
+    <?= $footer ?>
+<?php else: ?>
     <div class="footer">
         <div class="flex-1">
             <p class="timestamp">
@@ -191,6 +197,7 @@ $theme = $_COOKIE['yii-exception-theme'] ?? '';
             </defs>
         </svg>
     </div>
+<?php endif ?>
 </main>
 
 <script>
