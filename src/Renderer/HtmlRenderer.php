@@ -9,6 +9,7 @@ use cebe\markdown\GithubMarkdown;
 use Closure;
 use Psr\Http\Message\ServerRequestInterface;
 use RuntimeException;
+use Stringable;
 use Throwable;
 use Yiisoft\ErrorHandler\CompositeException;
 use Yiisoft\ErrorHandler\ErrorData;
@@ -151,6 +152,8 @@ final class HtmlRenderer implements ThrowableRendererInterface
      * @param string|null $verboseCssFile Path to a trusted local CSS file appended to the development page styles.
      * @param string|null $verboseFooterTemplate Path to a trusted local PHP template that replaces the development
      * page footer.
+     * @param array<callable(Throwable): (string|Stringable|null)> $solutionProviders Additional solutions for verbose
+     * output. Each provider returns trusted Markdown for the displayed throwable or null if it has no suggestion.
      *
      * @psalm-param array{
      *   template?: string,
@@ -170,6 +173,7 @@ final class HtmlRenderer implements ThrowableRendererInterface
         public readonly array $traceFileMap = [],
         private readonly ?string $verboseCssFile = null,
         private readonly ?string $verboseFooterTemplate = null,
+        private readonly array $solutionProviders = [],
     ) {
         $this->markdownParser = new GithubMarkdown();
         $this->markdownParser->html5 = true;
@@ -222,6 +226,7 @@ final class HtmlRenderer implements ThrowableRendererInterface
             'exceptionClass' => $displayThrowable::class,
             'exceptionMessage' => $displayThrowable->getMessage(),
             'exceptionDescription' => $exceptionDescription,
+            'solutions' => $this->renderSolutions($displayThrowable),
         ];
 
         if ($this->verboseTemplate === $this->defaultTemplatePath . '/development.php') {
@@ -588,6 +593,26 @@ final class HtmlRenderer implements ThrowableRendererInterface
 
         $file = @realpath($path);
         return $file !== false && is_file($file) && is_readable($file) ? $file : null;
+    }
+
+    /**
+     * @return list<string> Additional solutions rendered as HTML in provider order.
+     */
+    private function renderSolutions(Throwable $throwable): array
+    {
+        $solutions = [];
+        foreach ($this->solutionProviders as $provider) {
+            try {
+                $solution = (string) $provider($throwable);
+                if (trim($solution) !== '') {
+                    $solutions[] = $this->parseMarkdown($solution);
+                }
+            } catch (Throwable) {
+                // A failed suggestion must not hide the original error or prevent other suggestions.
+                continue;
+            }
+        }
+        return $solutions;
     }
 
     /**

@@ -16,6 +16,7 @@
 - Enh #71: Throw a friendly exception when an `ExceptionResponder` callable returns an invalid response (@samdark)
 - Chg #201: Use the PSR-3 `exception` log context key in `ErrorHandler` (@samdark)
 - Bug #85: Log failures when dispatching `ApplicationError` without interrupting shutdown (@samdark)
+- Enh #108: Support multiple solution providers in the HTML debug page (@samdark)
 
 ## 4.3.3 November 25, 2026
 
