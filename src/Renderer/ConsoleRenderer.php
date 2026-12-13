@@ -5,16 +5,17 @@ declare(strict_types=1);
 namespace Yiisoft\ErrorHandler\Renderer;
 
 use Psr\Http\Message\ServerRequestInterface;
-use Stringable;
 use Throwable;
 use Yiisoft\ErrorHandler\CompositeException;
 use Yiisoft\ErrorHandler\ErrorData;
 use Yiisoft\ErrorHandler\Renderer\Internal\ConsoleMarkdown;
 use Yiisoft\ErrorHandler\Renderer\Internal\SolutionRenderer;
 use Yiisoft\ErrorHandler\Renderer\Internal\ThrowableDescription;
+use Yiisoft\ErrorHandler\SolutionProviderInterface;
 use Yiisoft\ErrorHandler\ThrowableRendererInterface;
 use Yiisoft\FriendlyException\FriendlyExceptionInterface;
 
+use function array_values;
 use function count;
 use function defined;
 use function function_exists;
@@ -34,16 +35,17 @@ use const STDOUT;
 final class ConsoleRenderer implements ThrowableRendererInterface
 {
     private readonly bool $colors;
+    private readonly SolutionRenderer $solutionRenderer;
 
     /**
      * @param bool|null $colors Enable ANSI colors. By default, detect an interactive standard output.
-     * @param array<callable(Throwable): (string|Stringable|null)> $solutionProviders Additional solutions for verbose
-     * output. Each provider returns Markdown for the displayed throwable or null if it has no suggestion.
+     * @param SolutionProviderInterface[] $solutionProviders Additional solutions for verbose output, in display order.
      */
     public function __construct(
         ?bool $colors = null,
-        private readonly array $solutionProviders = [],
+        array $solutionProviders = [],
     ) {
+        $this->solutionRenderer = new SolutionRenderer(...array_values($solutionProviders));
         $this->colors = $colors ?? (
             defined('STDOUT') && function_exists('stream_isatty') && stream_isatty(STDOUT)
             && (string) getenv('NO_COLOR') === '' && getenv('TERM') !== 'dumb'
@@ -82,7 +84,7 @@ final class ConsoleRenderer implements ThrowableRendererInterface
             }
         }
 
-        foreach (SolutionRenderer::render($display, $this->solutionProviders, self::renderMarkdown(...)) as $solution) {
+        foreach ($this->solutionRenderer->render($display, self::renderMarkdown(...)) as $solution) {
             $solutions[] = $solution;
         }
         if ($solutions !== []) {

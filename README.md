@@ -368,30 +368,34 @@ For example:
 
 ### Additional solutions
 
-Pass the same list of callables to `HtmlRenderer` and `ConsoleRenderer` to suggest fixes on the development
-error page and in the terminal. For example, an application that reads JSON configuration files can suggest
-fixes based on the error code.
+Implement `SolutionProviderInterface` to suggest fixes in verbose HTML and console output.
+For example, a provider can suggest how to fix a JSON encoding error.
 
 ```php
 use Yiisoft\ErrorHandler\Renderer\ConsoleRenderer;
 use Yiisoft\ErrorHandler\Renderer\HtmlRenderer;
+use Yiisoft\ErrorHandler\SolutionProviderInterface;
 
-$providers = [
-    static fn (Throwable $e): ?string => $e instanceof JsonException
-        ? 'Check the configuration file with a **JSON validator**.'
-        : null,
-    static fn (Throwable $e): ?string => $e instanceof JsonException && $e->getCode() === JSON_ERROR_UTF8
-        ? 'Save the configuration file as `UTF-8`.'
-        : null,
-];
+final class JsonEncodingSolutionProvider implements SolutionProviderInterface
+{
+    public function getSolution(Throwable $throwable): ?string
+    {
+        if ($throwable instanceof JsonException && $throwable->getCode() === JSON_ERROR_UTF8) {
+            return 'Save the JSON file as `UTF-8`.';
+        }
 
+        return null;
+    }
+}
+
+$providers = [new JsonEncodingSolutionProvider()];
 $htmlRenderer = new HtmlRenderer(solutionProviders: $providers);
 $consoleRenderer = new ConsoleRenderer(solutionProviders: $providers);
 ```
 
-Each provider receives the displayed throwable (the first exception in a `CompositeException`). Return trusted
-Markdown as a string or a `Stringable` object, or return `null` to skip the exception. Avoid including untrusted
-input in Markdown. The renderer skips blank results and providers that throw.
+Each provider receives the displayed throwable (the first exception in a `CompositeException`). Return
+Markdown as a string or a `Stringable` object, or return `null` to skip the exception. Both renderers skip
+blank results and providers that throw.
 
 `renderVerbose()` displays suggestions in the order supplied, after the friendly exception solution or PHPDoc
 description. Custom verbose HTML templates receive the rendered HTML fragments in `$solutions`. The existing

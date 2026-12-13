@@ -7,11 +7,13 @@ namespace Yiisoft\ErrorHandler\Tests\Renderer;
 use HttpSoft\Message\Uri;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
-use Throwable;
+use TypeError;
 use Yiisoft\ErrorHandler\CompositeException;
 use Yiisoft\ErrorHandler\Exception\InvalidResponseException;
 use Yiisoft\ErrorHandler\Renderer\ConsoleRenderer;
+use Yiisoft\ErrorHandler\SolutionProviderInterface;
 use Yiisoft\ErrorHandler\Tests\Support\TestDocBlockException;
+use Yiisoft\ErrorHandler\Tests\Support\TestSolutionProvider;
 use Yiisoft\FriendlyException\FriendlyExceptionInterface;
 
 final class ConsoleRendererTest extends TestCase
@@ -27,23 +29,24 @@ final class ConsoleRendererTest extends TestCase
 
     public function testProductionSkipsSolutionProviders(): void
     {
-        $calls = 0;
-        $renderer = new ConsoleRenderer(solutionProviders: [
-            static function (Throwable $t) use (&$calls): string {
-                $calls++;
-                return 'Private suggestion';
-            },
-        ]);
+        $provider = $this->createMock(SolutionProviderInterface::class);
+        $provider->expects($this->never())->method('getSolution');
 
+        $renderer = new ConsoleRenderer(solutionProviders: [$provider]);
         $renderer->render(new RuntimeException());
+    }
 
-        $this->assertSame(0, $calls);
+    public function testRejectsCallableWithoutSolutionProviderInterface(): void
+    {
+        $this->expectException(TypeError::class);
+
+        new ConsoleRenderer(solutionProviders: [static fn(): string => 'Legacy provider']);
     }
 
     public function testHardBreaksUseOneNewline(): void
     {
         $renderer = new ConsoleRenderer(false, [
-            static fn(Throwable $t): string => "First  \nSecond\n\nNext paragraph",
+            new TestSolutionProvider("First  \nSecond\n\nNext paragraph"),
         ]);
 
         $text = (string) $renderer->renderVerbose(new RuntimeException());
@@ -65,8 +68,8 @@ final class ConsoleRendererTest extends TestCase
             }
         };
         $renderer = new ConsoleRenderer(false, [
-            static fn(Throwable $t): string => '![](https://example.com/image.png)',
-            static fn(Throwable $t): string => "\033",
+            new TestSolutionProvider('![](https://example.com/image.png)'),
+            new TestSolutionProvider("\033"),
         ]);
 
         $this->assertStringNotContainsString("\nSolution", (string) $renderer->renderVerbose($exception));
@@ -75,14 +78,14 @@ final class ConsoleRendererTest extends TestCase
     public function testAdditionalSolutionsUseTheDisplayedExceptionAndPreserveOrder(): void
     {
         $first = new TestDocBlockException('Invalid configuration');
+        $failedProvider = $this->createStub(SolutionProviderInterface::class);
+        $failedProvider->method('getSolution')->willThrowException(new RuntimeException('Provider failed'));
         $renderer = new ConsoleRenderer(colors: false, solutionProviders: [
-            static fn(Throwable $t): ?string => $t === $first ? "**Check** `config.php`.\033" : null,
-            static fn(Throwable $t): ?string => null,
-            static fn(Throwable $t): string => '  ',
-            static function (Throwable $t): never {
-                throw new RuntimeException('Provider failed');
-            },
-            static fn(Throwable $t): Uri => new Uri('https://example.com/help'),
+            new TestSolutionProvider("**Check** `config.php`.\033", $first),
+            new TestSolutionProvider(null),
+            new TestSolutionProvider('  '),
+            $failedProvider,
+            new TestSolutionProvider(new Uri('https://example.com/help')),
         ]);
 
         $text = (string) $renderer->renderVerbose(new CompositeException($first, new RuntimeException()));
@@ -99,7 +102,7 @@ final class ConsoleRendererTest extends TestCase
     {
         $exception = new InvalidResponseException(RuntimeException::class, 'int', new RuntimeException());
         $renderer = new ConsoleRenderer(false, solutionProviders: [
-            static fn(Throwable $t): string => 'See [the guide](https://example.com).',
+            new TestSolutionProvider('See [the guide](https://example.com).'),
         ]);
 
         $text = (string) $renderer->renderVerbose($exception);

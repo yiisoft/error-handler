@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Yiisoft\ErrorHandler\Renderer\Internal;
 
-use Stringable;
 use Throwable;
+use Yiisoft\ErrorHandler\SolutionProviderInterface;
 
 use function trim;
 
@@ -14,17 +14,25 @@ use function trim;
  */
 final class SolutionRenderer
 {
+    /** @var list<SolutionProviderInterface> */
+    private readonly array $providers;
+
+    /** @no-named-arguments */
+    public function __construct(SolutionProviderInterface ...$providers)
+    {
+        $this->providers = $providers;
+    }
+
     /**
-     * @param array<callable(Throwable): (string|Stringable|null)> $providers
      * @param callable(string): string $renderMarkdown
      * @return list<string> Additional solutions in provider order.
      */
-    public static function render(Throwable $throwable, array $providers, callable $renderMarkdown): array
+    public function render(Throwable $throwable, callable $renderMarkdown): array
     {
         $solutions = [];
-        foreach ($providers as $provider) {
+        foreach ($this->providers as $provider) {
             try {
-                $markdown = (string) $provider($throwable);
+                $markdown = (string) $provider->getSolution($throwable);
                 if (trim($markdown) === '') {
                     continue;
                 }

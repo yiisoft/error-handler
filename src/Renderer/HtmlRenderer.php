@@ -8,7 +8,6 @@ use Alexkart\CurlBuilder\Command;
 use Closure;
 use Psr\Http\Message\ServerRequestInterface;
 use RuntimeException;
-use Stringable;
 use Throwable;
 use Yiisoft\ErrorHandler\CompositeException;
 use Yiisoft\ErrorHandler\ErrorData;
@@ -16,6 +15,7 @@ use Yiisoft\ErrorHandler\Exception\ErrorException;
 use Yiisoft\ErrorHandler\Renderer\Internal\HtmlMarkdown;
 use Yiisoft\ErrorHandler\Renderer\Internal\SolutionRenderer;
 use Yiisoft\ErrorHandler\Renderer\Internal\ThrowableDescription;
+use Yiisoft\ErrorHandler\SolutionProviderInterface;
 use Yiisoft\ErrorHandler\ThrowableRendererInterface;
 use Yiisoft\FriendlyException\FriendlyExceptionInterface;
 use Yiisoft\Http\Header;
@@ -77,6 +77,8 @@ final class HtmlRenderer implements ThrowableRendererInterface
      * @psalm-var TraceLinkClosure
      */
     public readonly Closure $traceLinkGenerator;
+
+    private readonly SolutionRenderer $solutionRenderer;
 
     /**
      * @var string The full path to the default template directory.
@@ -145,8 +147,7 @@ final class HtmlRenderer implements ThrowableRendererInterface
      * @param string|null $verboseCssFile Path to a trusted local CSS file appended to the development page styles.
      * @param string|null $verboseFooterTemplate Path to a trusted local PHP template that replaces the development
      * page footer.
-     * @param array<callable(Throwable): (string|Stringable|null)> $solutionProviders Additional solutions for verbose
-     * output. Each provider returns trusted Markdown for the displayed throwable or null if it has no suggestion.
+     * @param SolutionProviderInterface[] $solutionProviders Additional solutions for verbose output, in display order.
      *
      * @psalm-param array{
      *   template?: string,
@@ -166,8 +167,9 @@ final class HtmlRenderer implements ThrowableRendererInterface
         public readonly array $traceFileMap = [],
         private readonly ?string $verboseCssFile = null,
         private readonly ?string $verboseFooterTemplate = null,
-        private readonly array $solutionProviders = [],
+        array $solutionProviders = [],
     ) {
+        $this->solutionRenderer = new SolutionRenderer(...array_values($solutionProviders));
         $this->defaultTemplatePath = dirname(__DIR__, 2) . '/templates';
         $this->template = $template
             ?? $settings['template']
@@ -210,11 +212,7 @@ final class HtmlRenderer implements ThrowableRendererInterface
             'exceptionClass' => $displayThrowable::class,
             'exceptionMessage' => $displayThrowable->getMessage(),
             'exceptionDescription' => $exceptionDescription,
-            'solutions' => SolutionRenderer::render(
-                $displayThrowable,
-                $this->solutionProviders,
-                $this->parseMarkdown(...),
-            ),
+            'solutions' => $this->solutionRenderer->render($displayThrowable, $this->parseMarkdown(...)),
         ];
 
         if ($this->verboseTemplate === $this->defaultTemplatePath . '/development.php') {

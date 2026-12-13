@@ -14,12 +14,14 @@ use Psr\Http\Message\ServerRequestInterface;
 use ReflectionClass;
 use ReflectionObject;
 use RuntimeException;
-use Throwable;
+use TypeError;
 use Yiisoft\ErrorHandler\CompositeException;
 use Yiisoft\ErrorHandler\Exception\ErrorException;
 use Yiisoft\ErrorHandler\Exception\InvalidResponseException;
 use Yiisoft\ErrorHandler\Renderer\HtmlRenderer;
+use Yiisoft\ErrorHandler\SolutionProviderInterface;
 use Yiisoft\ErrorHandler\Tests\Support\TestDocBlockException;
+use Yiisoft\ErrorHandler\Tests\Support\TestSolutionProvider;
 use Yiisoft\ErrorHandler\Tests\Support\TestEmptyDescriptionDocBlockException;
 use Yiisoft\ErrorHandler\Tests\Support\TestExceptionWithoutDocBlock;
 use Yiisoft\ErrorHandler\Tests\Support\TestHelper;
@@ -173,11 +175,11 @@ final class HtmlRendererTest extends TestCase
     {
         $exception = new InvalidResponseException(RuntimeException::class, 'int', new RuntimeException());
         $renderer = new HtmlRenderer(solutionProviders: [
-            static fn(Throwable $t): ?string => $t === $exception ? 'Check **configuration**.' : null,
-            static fn(Throwable $t): ?string => null,
-            static fn(Throwable $t): string => '  ',
-            static fn(Throwable $t): string => '[unused]: https://example.com',
-            static fn(Throwable $t): Uri => new Uri('https://example.com/help'),
+            new TestSolutionProvider('Check **configuration**.', $exception),
+            new TestSolutionProvider(null),
+            new TestSolutionProvider('  '),
+            new TestSolutionProvider('[unused]: https://example.com'),
+            new TestSolutionProvider(new Uri('https://example.com/help')),
         ]);
 
         $result = (string) $renderer->renderVerbose(new CompositeException($exception, new RuntimeException()));
@@ -191,11 +193,11 @@ final class HtmlRendererTest extends TestCase
 
     public function testFailedProviderPreservesDescriptionAndLaterSolutions(): void
     {
+        $failedProvider = $this->createStub(SolutionProviderInterface::class);
+        $failedProvider->method('getSolution')->willThrowException(new RuntimeException('Provider failed'));
         $renderer = new HtmlRenderer(solutionProviders: [
-            static function (Throwable $t): never {
-                throw new RuntimeException('Provider failed');
-            },
-            static fn(Throwable $t): string => 'Try `composer install`.',
+            $failedProvider,
+            new TestSolutionProvider('Try `composer install`.'),
         ]);
 
         $result = (string) $renderer->renderVerbose(new TestDocBlockException());
@@ -206,17 +208,18 @@ final class HtmlRendererTest extends TestCase
 
     public function testNonVerboseOutputSkipsSolutionProviders(): void
     {
-        $calls = 0;
-        $renderer = new HtmlRenderer(solutionProviders: [
-            static function (Throwable $t) use (&$calls): string {
-                $calls++;
-                return 'Development only';
-            },
-        ]);
+        $provider = $this->createMock(SolutionProviderInterface::class);
+        $provider->expects($this->never())->method('getSolution');
 
+        $renderer = new HtmlRenderer(solutionProviders: [$provider]);
         $renderer->render(new RuntimeException());
+    }
 
-        $this->assertSame(0, $calls);
+    public function testRejectsCallableWithoutSolutionProviderInterface(): void
+    {
+        $this->expectException(TypeError::class);
+
+        new HtmlRenderer(solutionProviders: [static fn(): string => 'Legacy provider']);
     }
 
     public function testVerboseOutputRendersThrowableDescriptionFromDocComment(): void
