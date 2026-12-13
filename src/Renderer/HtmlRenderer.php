@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Yiisoft\ErrorHandler\Renderer;
 
 use Alexkart\CurlBuilder\Command;
-use cebe\markdown\GithubMarkdown;
 use Closure;
 use Psr\Http\Message\ServerRequestInterface;
 use RuntimeException;
@@ -13,13 +12,14 @@ use Throwable;
 use Yiisoft\ErrorHandler\CompositeException;
 use Yiisoft\ErrorHandler\ErrorData;
 use Yiisoft\ErrorHandler\Exception\ErrorException;
+use Yiisoft\ErrorHandler\Renderer\Internal\HtmlMarkdown;
+use Yiisoft\ErrorHandler\Renderer\Internal\ThrowableDescription;
 use Yiisoft\ErrorHandler\ThrowableRendererInterface;
 use Yiisoft\FriendlyException\FriendlyExceptionInterface;
 use Yiisoft\Http\Header;
 use ReflectionException;
 use ReflectionFunction;
 use ReflectionMethod;
-use ReflectionObject;
 
 use function array_values;
 use function dirname;
@@ -48,10 +48,6 @@ use function ob_get_level;
 use function ob_implicit_flush;
 use function ob_start;
 use function realpath;
-use function preg_match;
-use function preg_replace;
-use function preg_replace_callback;
-use function preg_split;
 use function rtrim;
 use function str_contains;
 use function str_replace;
@@ -60,12 +56,10 @@ use function stripos;
 use function strlen;
 use function count;
 use function function_exists;
-use function trim;
 
 use const DIRECTORY_SEPARATOR;
 use const ENT_QUOTES;
 use const EXTR_OVERWRITE;
-use const PREG_SPLIT_DELIM_CAPTURE;
 
 /**
  * Formats throwable into HTML string.
@@ -81,8 +75,6 @@ final class HtmlRenderer implements ThrowableRendererInterface
      * @psalm-var TraceLinkClosure
      */
     public readonly Closure $traceLinkGenerator;
-
-    private readonly GithubMarkdown $markdownParser;
 
     /**
      * @var string The full path to the default template directory.
@@ -171,9 +163,6 @@ final class HtmlRenderer implements ThrowableRendererInterface
         private readonly ?string $verboseCssFile = null,
         private readonly ?string $verboseFooterTemplate = null,
     ) {
-        $this->markdownParser = new GithubMarkdown();
-        $this->markdownParser->html5 = true;
-
         $this->defaultTemplatePath = dirname(__DIR__, 2) . '/templates';
         $this->template = $template
             ?? $settings['template']
@@ -208,13 +197,7 @@ final class HtmlRenderer implements ThrowableRendererInterface
             $displayThrowable = $t->getFirstException();
         }
 
-        $exceptionDescription = $displayThrowable instanceof FriendlyExceptionInterface
-            ? $displayThrowable->getSolution()
-            : $this->getThrowableDescription($displayThrowable);
-        if ($exceptionDescription !== null) {
-            $exceptionDescription = $this->parseMarkdown($exceptionDescription);
-        }
-
+        $exceptionDescription = $this->getThrowableDescription($displayThrowable);
         $parameters = [
             'request' => $request,
             'throwable' => $t,
@@ -260,45 +243,7 @@ final class HtmlRenderer implements ThrowableRendererInterface
 
     public function parseMarkdown(string $content): string
     {
-        $html = $this->markdownParser->parse($content);
-        /**
-         * @psalm-suppress InvalidArgument
-         *
-         * @link https://github.com/vimeo/psalm/issues/4317
-         */
-        return strip_tags($html, [
-            'h1',
-            'h2',
-            'h3',
-            'h4',
-            'h5',
-            'h6',
-            'hr',
-            'pre',
-            'code',
-            'blockquote',
-            'table',
-            'tr',
-            'td',
-            'th',
-            'thead',
-            'tbody',
-            'strong',
-            'em',
-            'b',
-            'i',
-            'u',
-            's',
-            'span',
-            'a',
-            'p',
-            'br',
-            'nobr',
-            'ul',
-            'ol',
-            'li',
-            'img',
-        ]);
+        return (string) (new HtmlMarkdown())->text($content);
     }
 
     /**
@@ -592,102 +537,14 @@ final class HtmlRenderer implements ThrowableRendererInterface
 
     /**
      * Extracts a user-facing description from throwable class PHPDoc.
+     * Friendly exceptions supply their own solution instead.
      *
-     * Takes only descriptive text before block tags, normalizes unsafe markup
-     * into safe markdown/plain text and converts it into an HTML fragment
-     * suitable for direct inclusion in the error template.
-     * Inline {@see ...}/{@link ...} annotations are rendered as markdown links.
-     *
-     * @return string|null Markdown string with inline HTML (`<code>` elements) describing the throwable, or `null` if
-     * no description is available.
+     * @return string|null Rendered HTML or null when no description is available.
      */
     private function getThrowableDescription(Throwable $throwable): ?string
     {
-        $docComment = (new ReflectionObject($throwable))->getDocComment();
-        if ($docComment === false) {
-            return null;
-        }
-
-        $descriptionLines = [];
-        foreach (preg_split('/\R/', $docComment) ?: [] as $line) {
-            $line = trim($line);
-            $line = preg_replace(
-                ['/^\/\*\*?/', '/\*\/$/', '/^\*\s?/'],
-                '',
-                $line,
-            ) ?? $line;
-            $line = trim($line);
-
-            if ($line !== '' && str_starts_with($line, '@')) {
-                break;
-            }
-
-            $descriptionLines[] = $line;
-        }
-
-        $description = trim(implode("\n", $descriptionLines));
-        if ($description === '') {
-            return null;
-        }
-
-        $description = preg_replace_callback(
-            '/\{@(?:see|link)\s+(?<target>[^\s}]+)(?:\s+(?<label>[^}]+))?}/i',
-            static function (array $matches): string {
-                $target = $matches['target'];
-                $label = trim($matches['label'] ?? '');
-
-                if (preg_match('/^https?:\/\//i', $target) === 1) {
-                    $text = $label !== '' ? $label : $target;
-                    return '[' . $text . '](' . $target . ')';
-                }
-
-                if ($label !== '') {
-                    return $label . ' (`' . $target . '`)';
-                }
-
-                return '`' . $target . '`';
-            },
-            $description,
-        ) ?? $description;
-
-        $tokenPattern = '/^(?:`(?<code>[^`]+)`|(?<image>!)?\[(?<label>[^\]]+)]\((?<target>[^)]+)\))$/';
-        $parts = preg_split(
-            '/(!?\[[^]]+]\([^)]+\)|`[^`]+`)/',
-            $description,
-            -1,
-            PREG_SPLIT_DELIM_CAPTURE,
-        ) ?: [];
-
-        $normalized = [];
-
-        foreach ($parts as $part) {
-            if ($part === '') {
-                continue;
-            }
-
-            if (preg_match($tokenPattern, $part, $matches) !== 1) {
-                $normalized[] = $this->htmlEncode($part);
-                continue;
-            }
-
-            if (($matches['code'] ?? '') !== '') {
-                $normalized[] = '<code>' . $this->htmlEncode($matches['code']) . '</code>';
-                continue;
-            }
-
-            $label = $this->htmlEncode($matches['label']);
-            $target = $matches['target'];
-            $imageMarker = $matches['image'] ?? '';
-
-            if ($imageMarker === '' && preg_match('/^https?:\/\//i', $target) === 1) {
-                $normalized[] = '[' . $label . '](' . $target . ')';
-                continue;
-            }
-
-            $normalized[] = $imageMarker . $label . ' (<code>' . $this->htmlEncode($target) . '</code>)';
-        }
-
-        return trim(implode('', $normalized));
+        $markdown = ThrowableDescription::get($throwable);
+        return $markdown === null ? null : $this->parseMarkdown($markdown);
     }
 
     /**

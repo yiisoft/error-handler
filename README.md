@@ -102,6 +102,7 @@ $errorHandler->unregister();
 
 The following renderers are available out of the box:
 
+- `Yiisoft\ErrorHandler\Renderer\ConsoleRenderer` - Formats errors for a terminal or redirected output.
 - `Yiisoft\ErrorHandler\Renderer\HeaderRenderer` - Renders error into HTTP headers. It is used for HEAD requests.
 - `Yiisoft\ErrorHandler\Renderer\HtmlRenderer` - Renders error into HTML.
 - `Yiisoft\ErrorHandler\Renderer\JsonRenderer` - Renders error into JSON.
@@ -124,6 +125,34 @@ $errorHandler = new ErrorHandler($renderer, $logger);
 
 For more information about creating your own renders and examples of rendering error data,
 [see here](https://yiisoft.github.io/docs/guide/runtime/handling-errors.html#rendering-error-data).
+
+#### Console errors
+
+The `di-console` configuration selects `ConsoleRenderer` for `ErrorHandler`. You can also use it directly in a CLI script.
+
+```php
+use Yiisoft\ErrorHandler\ErrorHandler;
+use Yiisoft\ErrorHandler\Renderer\ConsoleRenderer;
+
+$handler = new ErrorHandler(new ConsoleRenderer());
+$handler->debug(true); // Development only.
+$handler->register();
+```
+
+Verbose output includes the exception class, message, source location, friendly solution or class PHPDoc description,
+previous exceptions and stack trace. Markdown links keep their destinations and code blocks are indented.
+Production output contains only a generic error message.
+
+The renderer uses ANSI colors when standard output is a terminal, unless `NO_COLOR` is nonempty or `TERM=dumb`.
+Pass `colors: true` or `colors: false` to override detection. When writing to a Symfony Console output,
+use its decoration setting and raw output mode to preserve literal text.
+
+```php
+use Symfony\Component\Console\Output\OutputInterface;
+
+$renderer = new ConsoleRenderer(colors: $output->isDecorated());
+$output->write((string) $renderer->renderVerbose($exception), false, OutputInterface::OUTPUT_RAW);
+```
 
 #### Customizing the development error page
 
@@ -308,6 +337,10 @@ Pass a `Psr\EventDispatcher\EventDispatcherInterface` to `ErrorCatcher` or `Erro
 ## Friendly Exceptions
 
 `HtmlRenderer` supports [friendly exceptions](https://github.com/yiisoft/friendly-exception/).
+
+Both HTML and console renderers use [Parsedown](https://github.com/erusev/parsedown) for Markdown.
+The HTML renderer escapes raw HTML, makes only HTTP and HTTPS links clickable, and displays image descriptions
+without requesting the images. Use explicit Markdown links such as `[guide](https://www.yiiframework.com/)`.
 
 Code blocks in solution markdown support language syntax highlight:
 

@@ -2,6 +2,7 @@
 
 ## 5.0.0 under development
 
+- Chg: Render Markdown with Parsedown in safe mode and add `ConsoleRenderer` for CLI errors (@samdark)
 - Enh #84: Allow custom CSS and a footer template on the development error page (@samdark)
 - Enh #104, #168: Render exception class PHPDoc description with safe markdown links in HTML debug output (@dbuhonov, @vjik)
 - Chg #162: Replace deprecated `ThrowableResponseFactory` class usage to new one, and remove it (@vjik)
