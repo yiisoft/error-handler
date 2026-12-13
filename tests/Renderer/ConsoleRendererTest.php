@@ -40,6 +40,38 @@ final class ConsoleRendererTest extends TestCase
         $this->assertSame(0, $calls);
     }
 
+    public function testHardBreaksUseOneNewline(): void
+    {
+        $renderer = new ConsoleRenderer(false, [
+            static fn(Throwable $t): string => "First  \nSecond\n\nNext paragraph",
+        ]);
+
+        $text = (string) $renderer->renderVerbose(new RuntimeException());
+
+        $this->assertStringContainsString("Solution\nFirst\nSecond\n\nNext paragraph", $text);
+    }
+
+    public function testEmptyRenderedSolutionsHaveNoHeading(): void
+    {
+        $exception = new class extends RuntimeException implements FriendlyExceptionInterface {
+            public function getName(): string
+            {
+                return 'Invalid setup';
+            }
+
+            public function getSolution(): string
+            {
+                return '[unused]: https://example.com';
+            }
+        };
+        $renderer = new ConsoleRenderer(false, [
+            static fn(Throwable $t): string => '![](https://example.com/image.png)',
+            static fn(Throwable $t): string => "\033",
+        ]);
+
+        $this->assertStringNotContainsString("\nSolution", (string) $renderer->renderVerbose($exception));
+    }
+
     public function testAdditionalSolutionsUseTheDisplayedExceptionAndPreserveOrder(): void
     {
         $first = new TestDocBlockException('Invalid configuration');

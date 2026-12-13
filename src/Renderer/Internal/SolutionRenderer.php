@@ -25,8 +25,13 @@ final class SolutionRenderer
         foreach ($providers as $provider) {
             try {
                 $markdown = (string) $provider($throwable);
-                if (trim($markdown) !== '') {
-                    $solutions[] = $renderMarkdown($markdown);
+                if (trim($markdown) === '') {
+                    continue;
+                }
+
+                $solution = $renderMarkdown($markdown);
+                if (trim($solution) !== '') {
+                    $solutions[] = $solution;
                 }
             } catch (Throwable) {
                 // A failed suggestion must not hide the original error or prevent other suggestions.

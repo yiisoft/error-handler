@@ -67,7 +67,8 @@ final class ConsoleMarkdown extends Parsedown
             'img' => $attributes['alt'] ?? '',
             'pre' => '    ' . str_replace("\n", "\n    ", trim($text, "\n")),
             'blockquote' => '> ' . str_replace("\n", "\n> ", $text),
-            'br' => "\n",
+            // Parsedown supplies the newline in the text node immediately after a hard break.
+            'br' => '',
             'hr' => '---',
             default => $text,
         };

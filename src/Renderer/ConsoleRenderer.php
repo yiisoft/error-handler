@@ -66,18 +66,19 @@ final class ConsoleRenderer implements ThrowableRendererInterface
         $lines = [
             self::clean($name . ' (Code #' . $display->getCode() . ')'),
             $this->error($display->getMessage()),
-            self::clean(sprintf('In %s on line %d', $display->getFile(), $display->getLine())),
+            self::formatLocation($display),
         ];
 
         $solutions = [];
-        $description = ThrowableDescription::get($display);
-        if ($description !== null && trim($description) !== '') {
+        $markdown = ThrowableDescription::get($display);
+        $description = $markdown === null ? '' : self::renderMarkdown($markdown);
+        if (trim($description) !== '') {
             if ($display instanceof FriendlyExceptionInterface) {
-                $solutions[] = self::renderMarkdown($description);
+                $solutions[] = $description;
             } else {
                 $lines[] = '';
                 $lines[] = $this->heading('Description');
-                $lines[] = self::renderMarkdown($description);
+                $lines[] = $description;
             }
         }
 
@@ -99,7 +100,7 @@ final class ConsoleRenderer implements ThrowableRendererInterface
                 $lines[] = '';
                 $lines[] = $this->heading('Previous exception');
                 $lines[] = self::clean($cause::class . ' — ' . $cause->getMessage());
-                $lines[] = self::clean(sprintf('In %s on line %d', $cause->getFile(), $cause->getLine()));
+                $lines[] = self::formatLocation($cause);
             }
         }
 
@@ -119,6 +120,11 @@ final class ConsoleRenderer implements ThrowableRendererInterface
     private function heading(string $text): string
     {
         return $this->colors ? "\033[1;33m$text\033[0m" : $text;
+    }
+
+    private static function formatLocation(Throwable $throwable): string
+    {
+        return self::clean(sprintf('In %s on line %d', $throwable->getFile(), $throwable->getLine()));
     }
 
     private static function renderMarkdown(string $markdown): string

@@ -176,6 +176,7 @@ final class HtmlRendererTest extends TestCase
             static fn(Throwable $t): ?string => $t === $exception ? 'Check **configuration**.' : null,
             static fn(Throwable $t): ?string => null,
             static fn(Throwable $t): string => '  ',
+            static fn(Throwable $t): string => '[unused]: https://example.com',
             static fn(Throwable $t): Uri => new Uri('https://example.com/help'),
         ]);
 
