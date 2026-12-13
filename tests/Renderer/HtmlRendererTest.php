@@ -7,6 +7,7 @@ namespace Yiisoft\ErrorHandler\Tests\Renderer;
 use Exception;
 use HttpSoft\Message\Uri;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\Attributes\WithoutErrorHandler;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ServerRequestInterface;
@@ -28,13 +29,16 @@ use Yiisoft\ErrorHandler\Tests\Support\TestQueryStringDocBlockException;
 use Yiisoft\ErrorHandler\Tests\Support\TestUnsafeDocBlockException;
 use Yiisoft\ErrorHandler\Tests\Support\TestUnsafeMarkdownDocBlockException;
 
+use function array_slice;
 use function dirname;
 use function explode;
 use function file_exists;
 use function file_put_contents;
 use function fopen;
-use function unlink;
+use function spl_autoload_register;
+use function spl_autoload_unregister;
 use function sprintf;
+use function unlink;
 
 use const DIRECTORY_SEPARATOR;
 use const PHP_VERSION_ID;
@@ -518,6 +522,136 @@ final class HtmlRendererTest extends TestCase
         $this->assertStringContainsString('3. ', $result);
         $this->assertStringContainsString('4. ', $result);
         $this->assertStringContainsString('5. ', $result);
+    }
+
+    #[TestWith(['{closure}'])]
+    #[TestWith(['App\\{closure}'])]
+    #[TestWith(['{closure:App\\Service::handle():42}'])]
+    #[TestWith(['{closure:{closure:App\\Service::handle():42}:50}'])]
+    #[TestWith(['{closure:/app/index.php:12}'])]
+    public function testRenderCallStackSkipsReflectionForClosureFrames(string $function): void
+    {
+        $renderer = new HtmlRenderer();
+        $probeClass = 'Yiisoft\\ErrorHandler\\Tests\\NonExistentClosureProbeClass';
+        $requestedClasses = [];
+        $autoloader = static function (string $class) use (&$requestedClasses): void {
+            $requestedClasses[] = $class;
+        };
+
+        spl_autoload_register($autoloader);
+        try {
+            $html = $renderer->renderCallStack(
+                new RuntimeException('Test error'),
+                [
+                    [
+                        'file' => __FILE__,
+                        'line' => __LINE__,
+                        'class' => $probeClass,
+                        'function' => $function,
+                        'args' => ['hello'],
+                    ],
+                ],
+            );
+        } finally {
+            spl_autoload_unregister($autoloader);
+        }
+
+        $this->assertNotContains($probeClass, $requestedClasses);
+        $this->assertStringContainsString(
+            '<span class="function">' . $renderer->htmlEncode("$probeClass::$function") . '</span>',
+            $html,
+        );
+    }
+
+    public function testRenderCallStackSkipsReflectionForRuntimeClosureTrace(): void
+    {
+        $exception = (static function (): RuntimeException {
+            return (static function (): RuntimeException {
+                return new RuntimeException('From closure');
+            })();
+        })();
+
+        $closureFrames = array_slice($exception->getTrace(), 0, 2);
+        $probeClass = 'Yiisoft\\ErrorHandler\\Tests\\NonExistentRuntimeClosureProbeClass';
+        foreach ($closureFrames as &$frame) {
+            $frame['class'] = $probeClass;
+        }
+        unset($frame);
+
+        $renderer = new HtmlRenderer();
+        $requestedClasses = [];
+        $autoloader = static function (string $class) use (&$requestedClasses): void {
+            $requestedClasses[] = $class;
+        };
+
+        spl_autoload_register($autoloader);
+        try {
+            $html = $renderer->renderCallStack($exception, $closureFrames);
+        } finally {
+            spl_autoload_unregister($autoloader);
+        }
+
+        $this->assertNotContains($probeClass, $requestedClasses);
+        $this->assertStringContainsString(
+            '<span class="function">' . $renderer->htmlEncode("$probeClass::{$closureFrames[0]['function']}") . '</span>',
+            $html,
+        );
+        $this->assertStringContainsString(
+            '<span class="function">' . $renderer->htmlEncode("$probeClass::{$closureFrames[1]['function']}") . '</span>',
+            $html,
+        );
+    }
+
+    #[TestWith(['handle'])]
+    #[TestWith(['closure'])]
+    #[TestWith(['createClosure'])]
+    public function testRenderCallStackAttemptsClassLookupForNonClosureFrames(string $function): void
+    {
+        $renderer = new HtmlRenderer();
+        $probeClass = 'Yiisoft\\ErrorHandler\\Tests\\NonExistentRegularProbeClass';
+        $requestedClasses = [];
+        $autoloader = static function (string $class) use (&$requestedClasses): void {
+            $requestedClasses[] = $class;
+        };
+
+        spl_autoload_register($autoloader);
+        try {
+            $renderer->renderCallStack(
+                new RuntimeException('Test error'),
+                [
+                    [
+                        'file' => __FILE__,
+                        'line' => __LINE__,
+                        'class' => $probeClass,
+                        'function' => $function,
+                        'args' => ['hello'],
+                    ],
+                ],
+            );
+        } finally {
+            spl_autoload_unregister($autoloader);
+        }
+
+        $this->assertContains($probeClass, $requestedClasses);
+    }
+
+    public function testRenderCallStackResolvesParameterNamesForRegularMethodFrame(): void
+    {
+        $renderer = new HtmlRenderer();
+        $html = $renderer->renderCallStack(
+            new RuntimeException('Test error'),
+            [
+                [
+                    'file' => __FILE__,
+                    'line' => __LINE__,
+                    'class' => HtmlRenderer::class,
+                    'function' => 'htmlEncode',
+                    'args' => ['<hello>'],
+                ],
+            ],
+        );
+
+        $this->assertStringContainsString('$content', $html);
     }
 
     public function testRenderRequest(): void
