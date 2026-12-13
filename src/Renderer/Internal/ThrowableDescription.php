@@ -17,6 +17,8 @@ use function str_starts_with;
 use function trim;
 
 /**
+ * Selects the friendly exception's solution or extracts Markdown from the exception class's PHPDoc.
+ *
  * @internal
  */
 final class ThrowableDescription

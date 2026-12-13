@@ -10,6 +10,10 @@ use Yiisoft\ErrorHandler\SolutionProviderInterface;
 use function trim;
 
 /**
+ * Renders additional solutions in provider order for HTML and console output.
+ *
+ * Skips empty results and continues with the next provider if a suggestion fails to render.
+ *
  * @internal
  */
 final class SolutionRenderer

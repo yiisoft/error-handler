@@ -13,6 +13,10 @@ use const ENT_QUOTES;
 use const ENT_SUBSTITUTE;
 
 /**
+ * Renders Markdown as HTML for the development error page using Parsedown's safe mode.
+ *
+ * Only HTTP and HTTPS links are clickable. Images appear as escaped alt text.
+ *
  * @internal
  */
 final class HtmlMarkdown extends Parsedown
