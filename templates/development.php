@@ -14,6 +14,7 @@ use Yiisoft\FriendlyException\FriendlyExceptionInterface;
  * @var string $exceptionClass
  * @var string $exceptionMessage
  * @var string|null $exceptionDescription
+ * @var list<string> $solutions
  */
 
 $theme = $_COOKIE['yii-exception-theme'] ?? '';
@@ -94,6 +95,10 @@ $theme = $_COOKIE['yii-exception-theme'] ?? '';
         <?php if ($exceptionDescription !== null): ?>
             <div class="exception-description"><?= $exceptionDescription ?></div>
         <?php endif ?>
+
+        <?php foreach ($solutions as $solution): ?>
+            <div class="exception-description"><?= $solution ?></div>
+        <?php endforeach ?>
 
         <?= $this->renderPreviousExceptions($throwable) ?>
 
