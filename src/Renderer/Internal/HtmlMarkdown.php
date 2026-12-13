@@ -26,25 +26,25 @@ final class HtmlMarkdown extends Parsedown
     /**
      * Keep non-web destinations readable and avoid loading remote images on an error page.
      *
-     * @param array $Element Parsedown element.
+     * @psalm-suppress ParamNameMismatch Parsedown uses an uppercase parameter name and calls this method positionally.
      */
-    protected function element(array $Element): string
+    protected function element(array $element): string
     {
-        /** @var array{name?: string, attributes?: array<string, string>} $Element */
-        $name = $Element['name'] ?? null;
+        /** @var array{name?: string, attributes?: array<string, string>} $element */
+        $name = $element['name'] ?? null;
         if ($name === 'img') {
-            return htmlspecialchars($Element['attributes']['alt'] ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            return htmlspecialchars($element['attributes']['alt'] ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         }
 
         if ($name === 'a') {
-            $url = $Element['attributes']['href'] ?? '';
+            $url = $element['attributes']['href'] ?? '';
             if (preg_match('~^https?://~i', $url) !== 1) {
-                unset($Element['name'], $Element['attributes']);
+                unset($element['name'], $element['attributes']);
                 $target = (string) parent::element(['name' => 'code', 'text' => $url]);
-                return (string) parent::element($Element) . ' (' . $target . ')';
+                return (string) parent::element($element) . ' (' . $target . ')';
             }
         }
 
-        return (string) parent::element($Element);
+        return (string) parent::element($element);
     }
 }
