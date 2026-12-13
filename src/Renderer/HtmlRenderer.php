@@ -14,6 +14,7 @@ use Yiisoft\ErrorHandler\CompositeException;
 use Yiisoft\ErrorHandler\ErrorData;
 use Yiisoft\ErrorHandler\Exception\ErrorException;
 use Yiisoft\ErrorHandler\Renderer\Internal\HtmlMarkdown;
+use Yiisoft\ErrorHandler\Renderer\Internal\SolutionRenderer;
 use Yiisoft\ErrorHandler\Renderer\Internal\ThrowableDescription;
 use Yiisoft\ErrorHandler\ThrowableRendererInterface;
 use Yiisoft\FriendlyException\FriendlyExceptionInterface;
@@ -209,7 +210,11 @@ final class HtmlRenderer implements ThrowableRendererInterface
             'exceptionClass' => $displayThrowable::class,
             'exceptionMessage' => $displayThrowable->getMessage(),
             'exceptionDescription' => $exceptionDescription,
-            'solutions' => $this->renderSolutions($displayThrowable),
+            'solutions' => SolutionRenderer::render(
+                $displayThrowable,
+                $this->solutionProviders,
+                $this->parseMarkdown(...),
+            ),
         ];
 
         if ($this->verboseTemplate === $this->defaultTemplatePath . '/development.php') {
@@ -538,26 +543,6 @@ final class HtmlRenderer implements ThrowableRendererInterface
 
         $file = @realpath($path);
         return $file !== false && is_file($file) && is_readable($file) ? $file : null;
-    }
-
-    /**
-     * @return list<string> Additional solutions rendered as HTML in provider order.
-     */
-    private function renderSolutions(Throwable $throwable): array
-    {
-        $solutions = [];
-        foreach ($this->solutionProviders as $provider) {
-            try {
-                $solution = (string) $provider($throwable);
-                if (trim($solution) !== '') {
-                    $solutions[] = $this->parseMarkdown($solution);
-                }
-            } catch (Throwable) {
-                // A failed suggestion must not hide the original error or prevent other suggestions.
-                continue;
-            }
-        }
-        return $solutions;
     }
 
     /**

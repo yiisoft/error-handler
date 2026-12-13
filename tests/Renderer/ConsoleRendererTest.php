@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Yiisoft\ErrorHandler\Tests\Renderer;
 
+use HttpSoft\Message\Uri;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Throwable;
 use Yiisoft\ErrorHandler\CompositeException;
 use Yiisoft\ErrorHandler\Exception\InvalidResponseException;
 use Yiisoft\ErrorHandler\Renderer\ConsoleRenderer;
@@ -21,6 +23,57 @@ final class ConsoleRendererTest extends TestCase
             "[ERROR] An internal server error occurred.\n",
             (string) (new ConsoleRenderer(false))->render($exception),
         );
+    }
+
+    public function testProductionSkipsSolutionProviders(): void
+    {
+        $calls = 0;
+        $renderer = new ConsoleRenderer(solutionProviders: [
+            static function (Throwable $t) use (&$calls): string {
+                $calls++;
+                return 'Private suggestion';
+            },
+        ]);
+
+        $renderer->render(new RuntimeException());
+
+        $this->assertSame(0, $calls);
+    }
+
+    public function testAdditionalSolutionsUseTheDisplayedExceptionAndPreserveOrder(): void
+    {
+        $first = new TestDocBlockException('Invalid configuration');
+        $renderer = new ConsoleRenderer(colors: false, solutionProviders: [
+            static fn(Throwable $t): ?string => $t === $first ? "**Check** `config.php`.\033" : null,
+            static fn(Throwable $t): ?string => null,
+            static fn(Throwable $t): string => '  ',
+            static function (Throwable $t): never {
+                throw new RuntimeException('Provider failed');
+            },
+            static fn(Throwable $t): Uri => new Uri('https://example.com/help'),
+        ]);
+
+        $text = (string) $renderer->renderVerbose(new CompositeException($first, new RuntimeException()));
+
+        $this->assertStringContainsString(
+            "More details with Yii Framework (https://www.yiiframework.com).\n\n"
+            . "Solutions\nCheck config.php.\n\nhttps://example.com/help\n\nPrevious exception",
+            $text,
+        );
+        $this->assertStringNotContainsString("\033", $text);
+    }
+
+    public function testAdditionalSolutionFollowsFriendlySolution(): void
+    {
+        $exception = new InvalidResponseException(RuntimeException::class, 'int', new RuntimeException());
+        $renderer = new ConsoleRenderer(false, solutionProviders: [
+            static fn(Throwable $t): string => 'See [the guide](https://example.com).',
+        ]);
+
+        $text = (string) $renderer->renderVerbose($exception);
+
+        $this->assertStringContainsString("Solutions\nFind the matching entry", $text);
+        $this->assertStringContainsString("\n\nSee the guide (https://example.com).\n\nPrevious exception", $text);
     }
 
     public function testVerboseFriendlyException(): void

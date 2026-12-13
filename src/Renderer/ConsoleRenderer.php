@@ -5,14 +5,17 @@ declare(strict_types=1);
 namespace Yiisoft\ErrorHandler\Renderer;
 
 use Psr\Http\Message\ServerRequestInterface;
+use Stringable;
 use Throwable;
 use Yiisoft\ErrorHandler\CompositeException;
 use Yiisoft\ErrorHandler\ErrorData;
 use Yiisoft\ErrorHandler\Renderer\Internal\ConsoleMarkdown;
+use Yiisoft\ErrorHandler\Renderer\Internal\SolutionRenderer;
 use Yiisoft\ErrorHandler\Renderer\Internal\ThrowableDescription;
 use Yiisoft\ErrorHandler\ThrowableRendererInterface;
 use Yiisoft\FriendlyException\FriendlyExceptionInterface;
 
+use function count;
 use function defined;
 use function function_exists;
 use function getenv;
@@ -34,9 +37,13 @@ final class ConsoleRenderer implements ThrowableRendererInterface
 
     /**
      * @param bool|null $colors Enable ANSI colors. By default, detect an interactive standard output.
+     * @param array<callable(Throwable): (string|Stringable|null)> $solutionProviders Additional solutions for verbose
+     * output. Each provider returns Markdown for the displayed throwable or null if it has no suggestion.
      */
-    public function __construct(?bool $colors = null)
-    {
+    public function __construct(
+        ?bool $colors = null,
+        private readonly array $solutionProviders = [],
+    ) {
         $this->colors = $colors ?? (
             defined('STDOUT') && function_exists('stream_isatty') && stream_isatty(STDOUT)
             && (string) getenv('NO_COLOR') === '' && getenv('TERM') !== 'dumb'
@@ -62,11 +69,25 @@ final class ConsoleRenderer implements ThrowableRendererInterface
             self::clean(sprintf('In %s on line %d', $display->getFile(), $display->getLine())),
         ];
 
+        $solutions = [];
         $description = ThrowableDescription::get($display);
         if ($description !== null && trim($description) !== '') {
+            if ($display instanceof FriendlyExceptionInterface) {
+                $solutions[] = self::renderMarkdown($description);
+            } else {
+                $lines[] = '';
+                $lines[] = $this->heading('Description');
+                $lines[] = self::renderMarkdown($description);
+            }
+        }
+
+        foreach (SolutionRenderer::render($display, $this->solutionProviders, self::renderMarkdown(...)) as $solution) {
+            $solutions[] = $solution;
+        }
+        if ($solutions !== []) {
             $lines[] = '';
-            $lines[] = $this->heading($display instanceof FriendlyExceptionInterface ? 'Solution' : 'Description');
-            $lines[] = self::clean((new ConsoleMarkdown())->render($description));
+            $lines[] = $this->heading(count($solutions) === 1 ? 'Solution' : 'Solutions');
+            $lines[] = implode("\n\n", $solutions);
         }
 
         $previous = [$display->getPrevious()];
@@ -98,6 +119,11 @@ final class ConsoleRenderer implements ThrowableRendererInterface
     private function heading(string $text): string
     {
         return $this->colors ? "\033[1;33m$text\033[0m" : $text;
+    }
+
+    private static function renderMarkdown(string $markdown): string
+    {
+        return self::clean((new ConsoleMarkdown())->render($markdown));
     }
 
     private static function clean(string $text): string

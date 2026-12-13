@@ -368,20 +368,25 @@ For example:
 
 ### Additional solutions
 
-Pass callables to `HtmlRenderer` to suggest fixes on the development error page. For example, an application that
-reads JSON configuration files can suggest fixes based on the error code.
+Pass the same list of callables to `HtmlRenderer` and `ConsoleRenderer` to suggest fixes on the development
+error page and in the terminal. For example, an application that reads JSON configuration files can suggest
+fixes based on the error code.
 
 ```php
+use Yiisoft\ErrorHandler\Renderer\ConsoleRenderer;
 use Yiisoft\ErrorHandler\Renderer\HtmlRenderer;
 
-$renderer = new HtmlRenderer(solutionProviders: [
+$providers = [
     static fn (Throwable $e): ?string => $e instanceof JsonException
         ? 'Check the configuration file with a **JSON validator**.'
         : null,
     static fn (Throwable $e): ?string => $e instanceof JsonException && $e->getCode() === JSON_ERROR_UTF8
         ? 'Save the configuration file as `UTF-8`.'
         : null,
-]);
+];
+
+$htmlRenderer = new HtmlRenderer(solutionProviders: $providers);
+$consoleRenderer = new ConsoleRenderer(solutionProviders: $providers);
 ```
 
 Each provider receives the displayed throwable (the first exception in a `CompositeException`). Return trusted
@@ -389,7 +394,7 @@ Markdown as a string or a `Stringable` object, or return `null` to skip the exce
 input in Markdown. The renderer skips blank results and providers that throw.
 
 `renderVerbose()` displays suggestions in the order supplied, after the friendly exception solution or PHPDoc
-description. Custom verbose templates receive the rendered HTML fragments in `$solutions`. The existing
+description. Custom verbose HTML templates receive the rendered HTML fragments in `$solutions`. The existing
 `$exceptionDescription` remains available. `render()` never calls the providers.
 
 ## Documentation
