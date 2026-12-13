@@ -43,13 +43,19 @@ final class ConsoleRendererTest extends TestCase
 
     public function testCompositeUsesFirstExceptionAndShowsRelatedErrors(): void
     {
-        $exception = new CompositeException(new TestDocBlockException('First', 42), new RuntimeException('Second'));
+        $cause = new RuntimeException('Underlying failure');
+        $exception = new CompositeException(
+            new TestDocBlockException('First', 42),
+            new RuntimeException('Second', previous: $cause),
+        );
         $text = (string) (new ConsoleRenderer(false))->renderVerbose($exception);
 
         $this->assertStringContainsString(TestDocBlockException::class . " (Code #42)\n[ERROR] First", $text);
         $this->assertStringContainsString("Description\nTest summary with RuntimeException.", $text);
         $this->assertStringContainsString('Yii Framework (https://www.yiiframework.com)', $text);
         $this->assertStringContainsString('RuntimeException — Second', $text);
+        $this->assertStringContainsString('RuntimeException — Underlying failure', $text);
+        $this->assertStringContainsString("In {$cause->getFile()} on line {$cause->getLine()}", $text);
     }
 
     public function testColorsAreAppliedOnlyByTheRenderer(): void

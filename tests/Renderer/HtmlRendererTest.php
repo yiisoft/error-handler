@@ -230,7 +230,7 @@ final class HtmlRendererTest extends TestCase
 
             [ref]: data:text/html,example
 
-            ![Remote image](https://example.com/image.png)
+            ![<b>Remote image</b> & text](https://example.com/image.png)
 
             ```php
             echo "<sample>";
@@ -244,7 +244,7 @@ final class HtmlRendererTest extends TestCase
         $this->assertStringNotContainsString('<img', $html);
         $this->assertStringContainsString('Unsafe (<code>javascript:bad(1)</code>)', $html);
         $this->assertStringContainsString('reference (<code>data:text/html,example</code>)', $html);
-        $this->assertStringContainsString('Remote image', $html);
+        $this->assertStringContainsString('&lt;b&gt;Remote image&lt;/b&gt; &amp; text', $html);
         $this->assertStringContainsString('<code class="language-php">echo "&lt;sample&gt;";</code>', $html);
     }
 

@@ -6,7 +6,11 @@ namespace Yiisoft\ErrorHandler\Renderer\Internal;
 
 use Parsedown;
 
+use function htmlspecialchars;
 use function preg_match;
+
+use const ENT_QUOTES;
+use const ENT_SUBSTITUTE;
 
 /**
  * @internal
@@ -29,7 +33,7 @@ final class HtmlMarkdown extends Parsedown
         /** @var array{name?: string, attributes?: array<string, string>} $Element */
         $name = $Element['name'] ?? null;
         if ($name === 'img') {
-            return (string) parent::element(['text' => $Element['attributes']['alt'] ?? '']);
+            return htmlspecialchars($Element['attributes']['alt'] ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         }
 
         if ($name === 'a') {

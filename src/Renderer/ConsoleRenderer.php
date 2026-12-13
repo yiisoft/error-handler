@@ -69,14 +69,17 @@ final class ConsoleRenderer implements ThrowableRendererInterface
             $lines[] = self::clean((new ConsoleMarkdown())->render($description));
         }
 
-        $previous = $t instanceof CompositeException ? $t->getPreviousExceptions() : [];
-        for ($cause = $display->getPrevious(); $cause !== null; $cause = $cause->getPrevious()) {
-            $previous[] = $cause;
+        $previous = [$display->getPrevious()];
+        if ($t instanceof CompositeException) {
+            $previous = [...$previous, ...$t->getPreviousExceptions()];
         }
         foreach ($previous as $exception) {
-            $lines[] = '';
-            $lines[] = $this->heading('Previous exception');
-            $lines[] = self::clean($exception::class . ' — ' . $exception->getMessage());
+            for ($cause = $exception; $cause !== null; $cause = $cause->getPrevious()) {
+                $lines[] = '';
+                $lines[] = $this->heading('Previous exception');
+                $lines[] = self::clean($cause::class . ' — ' . $cause->getMessage());
+                $lines[] = self::clean(sprintf('In %s on line %d', $cause->getFile(), $cause->getLine()));
+            }
         }
 
         $lines[] = '';
