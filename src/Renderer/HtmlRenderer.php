@@ -54,7 +54,9 @@ use function rtrim;
 use function str_contains;
 use function str_replace;
 use function str_starts_with;
+use function strip_tags;
 use function stripos;
+use function trim;
 use function strlen;
 use function count;
 use function function_exists;
@@ -169,7 +171,7 @@ final class HtmlRenderer implements ThrowableRendererInterface
         private readonly ?string $verboseFooterTemplate = null,
         array $solutionProviders = [],
     ) {
-        $this->solutionRenderer = new SolutionRenderer(...array_values($solutionProviders));
+        $this->solutionRenderer = SolutionRenderer::fromProviders($solutionProviders);
         $this->defaultTemplatePath = dirname(__DIR__, 2) . '/templates';
         $this->template = $template
             ?? $settings['template']
@@ -212,7 +214,7 @@ final class HtmlRenderer implements ThrowableRendererInterface
             'exceptionClass' => $displayThrowable::class,
             'exceptionMessage' => $displayThrowable->getMessage(),
             'exceptionDescription' => $exceptionDescription,
-            'solutions' => $this->solutionRenderer->render($displayThrowable, $this->parseMarkdown(...)),
+            'solutions' => $this->solutionRenderer->render($displayThrowable, $this->renderDescription(...)),
         ];
 
         if ($this->verboseTemplate === $this->defaultTemplatePath . '/development.php') {
@@ -552,7 +554,15 @@ final class HtmlRenderer implements ThrowableRendererInterface
     private function getThrowableDescription(Throwable $throwable): ?string
     {
         $markdown = ThrowableDescription::get($throwable);
-        return $markdown === null ? null : $this->parseMarkdown($markdown);
+        $html = $markdown === null ? '' : $this->renderDescription($markdown);
+        return $html === '' ? null : $html;
+    }
+
+    private function renderDescription(string $markdown): string
+    {
+        $html = $this->parseMarkdown($markdown);
+        // Parsedown already escaped the content. Check for text inside otherwise empty markup.
+        return trim(strip_tags($html)) === '' ? '' : $html;
     }
 
     /**

@@ -7,6 +7,7 @@ namespace Yiisoft\ErrorHandler\Renderer\Internal;
 use Throwable;
 use Yiisoft\ErrorHandler\SolutionProviderInterface;
 
+use function array_values;
 use function trim;
 
 /**
@@ -22,9 +23,17 @@ final class SolutionRenderer
     private readonly array $providers;
 
     /** @no-named-arguments */
-    public function __construct(SolutionProviderInterface ...$providers)
+    private function __construct(SolutionProviderInterface ...$providers)
     {
         $this->providers = $providers;
+    }
+
+    /**
+     * @param SolutionProviderInterface[] $providers
+     */
+    public static function fromProviders(array $providers): self
+    {
+        return new self(...array_values($providers));
     }
 
     /**

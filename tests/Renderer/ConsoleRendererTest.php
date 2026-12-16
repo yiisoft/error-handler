@@ -12,6 +12,7 @@ use Yiisoft\ErrorHandler\CompositeException;
 use Yiisoft\ErrorHandler\Exception\InvalidResponseException;
 use Yiisoft\ErrorHandler\Renderer\ConsoleRenderer;
 use Yiisoft\ErrorHandler\SolutionProviderInterface;
+use Yiisoft\ErrorHandler\Tests\Support\FailingSolutionException;
 use Yiisoft\ErrorHandler\Tests\Support\TestDocBlockException;
 use Yiisoft\ErrorHandler\Tests\Support\TestSolutionProvider;
 use Yiisoft\FriendlyException\FriendlyExceptionInterface;
@@ -73,6 +74,35 @@ final class ConsoleRendererTest extends TestCase
         ]);
 
         $this->assertStringNotContainsString("\nSolution", (string) $renderer->renderVerbose($exception));
+    }
+
+    public function testFailedFriendlySolutionPreservesErrorAndProviderSuggestions(): void
+    {
+        $renderer = new ConsoleRenderer(solutionProviders: [new TestSolutionProvider('Check the configuration file.')]);
+
+        $result = (string) $renderer->renderVerbose(new FailingSolutionException('Invalid configuration'));
+
+        $this->assertStringContainsString('Invalid configuration', $result);
+        $this->assertStringContainsString('Check the configuration file.', $result);
+    }
+
+    public function testCompositeShowsSharedCausesOnceByIdentity(): void
+    {
+        $shared = new RuntimeException('Same message');
+        $first = new RuntimeException('First', previous: $shared);
+        $exception = new CompositeException(
+            $first,
+            $shared,
+            new RuntimeException('Second', previous: $shared),
+            new RuntimeException('Same message'),
+            $first,
+        );
+
+        $text = (string) (new ConsoleRenderer(false))->renderVerbose($exception);
+
+        $this->assertSame(2, substr_count($text, 'RuntimeException — Same message'));
+        $this->assertSame(1, substr_count($text, 'RuntimeException — Second'));
+        $this->assertStringNotContainsString('RuntimeException — First', $text);
     }
 
     public function testAdditionalSolutionsUseTheDisplayedExceptionAndPreserveOrder(): void

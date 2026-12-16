@@ -29,7 +29,12 @@ final class ThrowableDescription
     public static function get(Throwable $throwable): ?string
     {
         if ($throwable instanceof FriendlyExceptionInterface) {
-            return $throwable->getSolution();
+            try {
+                return $throwable->getSolution();
+            } catch (Throwable) {
+                // Preserve the original exception and let additional providers offer a solution.
+                return null;
+            }
         }
 
         $docComment = (new ReflectionObject($throwable))->getDocComment();

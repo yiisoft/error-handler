@@ -20,6 +20,7 @@ use Yiisoft\ErrorHandler\Exception\ErrorException;
 use Yiisoft\ErrorHandler\Exception\InvalidResponseException;
 use Yiisoft\ErrorHandler\Renderer\HtmlRenderer;
 use Yiisoft\ErrorHandler\SolutionProviderInterface;
+use Yiisoft\ErrorHandler\Tests\Support\FailingSolutionException;
 use Yiisoft\ErrorHandler\Tests\Support\TestDocBlockException;
 use Yiisoft\ErrorHandler\Tests\Support\TestSolutionProvider;
 use Yiisoft\ErrorHandler\Tests\Support\TestEmptyDescriptionDocBlockException;
@@ -169,6 +170,29 @@ final class HtmlRendererTest extends TestCase
         $this->assertStringNotContainsString('--page-bg-color: ivory;', $html);
         $this->assertStringNotContainsString('<footer>', $html);
         $this->assertStringContainsString('<div class="version">', $html);
+    }
+
+    public function testFailedFriendlySolutionPreservesErrorAndProviderSuggestions(): void
+    {
+        $renderer = new HtmlRenderer(solutionProviders: [new TestSolutionProvider('Check the configuration file.')]);
+
+        $result = (string) $renderer->renderVerbose(new FailingSolutionException('Invalid configuration'));
+
+        $this->assertStringContainsString('Invalid configuration', $result);
+        $this->assertStringContainsString('Check the configuration file.', $result);
+    }
+
+    public function testEmptyImageDoesNotCreateAnEmptySolution(): void
+    {
+        $renderer = new HtmlRenderer(solutionProviders: [
+            new TestSolutionProvider('![](https://example.com/image.png)'),
+            new TestSolutionProvider('**0**'),
+        ]);
+
+        $html = (string) $renderer->renderVerbose(new RuntimeException());
+
+        $this->assertSame(1, substr_count($html, '<div class="exception-description">'));
+        $this->assertStringContainsString('<strong>0</strong>', $html);
     }
 
     public function testAdditionalSolutionsFollowTheFriendlySolutionInProviderOrder(): void

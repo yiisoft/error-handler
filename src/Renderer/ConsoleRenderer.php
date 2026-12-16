@@ -15,7 +15,6 @@ use Yiisoft\ErrorHandler\SolutionProviderInterface;
 use Yiisoft\ErrorHandler\ThrowableRendererInterface;
 use Yiisoft\FriendlyException\FriendlyExceptionInterface;
 
-use function array_values;
 use function count;
 use function defined;
 use function function_exists;
@@ -23,6 +22,7 @@ use function getenv;
 use function implode;
 use function mb_scrub;
 use function preg_replace;
+use function spl_object_id;
 use function sprintf;
 use function stream_isatty;
 use function trim;
@@ -45,7 +45,7 @@ final class ConsoleRenderer implements ThrowableRendererInterface
         ?bool $colors = null,
         array $solutionProviders = [],
     ) {
-        $this->solutionRenderer = new SolutionRenderer(...array_values($solutionProviders));
+        $this->solutionRenderer = SolutionRenderer::fromProviders($solutionProviders);
         $this->colors = $colors ?? (
             defined('STDOUT') && function_exists('stream_isatty') && stream_isatty(STDOUT)
             && (string) getenv('NO_COLOR') === '' && getenv('TERM') !== 'dumb'
@@ -97,8 +97,15 @@ final class ConsoleRenderer implements ThrowableRendererInterface
         if ($t instanceof CompositeException) {
             $previous = [...$previous, ...$t->getPreviousExceptions()];
         }
+        $seen = [spl_object_id($display) => true];
         foreach ($previous as $exception) {
             for ($cause = $exception; $cause !== null; $cause = $cause->getPrevious()) {
+                $id = spl_object_id($cause);
+                if (isset($seen[$id])) {
+                    break;
+                }
+                $seen[$id] = true;
+
                 $lines[] = '';
                 $lines[] = $this->heading('Previous exception');
                 $lines[] = self::clean($cause::class . ' — ' . $cause->getMessage());
