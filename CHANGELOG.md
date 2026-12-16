@@ -17,6 +17,7 @@
 - Chg #201: Use the PSR-3 `exception` log context key in `ErrorHandler` (@samdark)
 - Bug #85: Log failures when dispatching `ApplicationError` without interrupting shutdown (@samdark)
 - Enh #108: Support multiple solution providers in the HTML debug page (@samdark)
+- Chg: Write uncaught CLI errors to standard error and skip HTTP status handling (@samdark)
 
 ## 4.3.3 November 25, 2026
 

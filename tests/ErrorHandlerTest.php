@@ -11,9 +11,9 @@ use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LogLevel;
 use RuntimeException;
 use Throwable;
+use Yiisoft\ErrorHandler\ErrorData;
 use Yiisoft\ErrorHandler\ErrorHandler;
 use Yiisoft\ErrorHandler\Exception\ErrorException;
-use Yiisoft\ErrorHandler\Renderer\PlainTextRenderer;
 use Yiisoft\ErrorHandler\Tests\Support\PhpSubprocess;
 use Yiisoft\ErrorHandler\ThrowableRendererInterface;
 use Yiisoft\Test\Support\Log\SimpleLogger;
@@ -120,8 +120,9 @@ final class ErrorHandlerTest extends TestCase
         $failure = new RuntimeException('Dispatch failed.');
         $dispatcher = $this->createStub(EventDispatcherInterface::class);
         $dispatcher->method('dispatch')->willThrowException($failure);
-        $handler = new ErrorHandler(new PlainTextRenderer(), $logger, $dispatcher);
-        $this->expectOutputString(ThrowableRendererInterface::DEFAULT_ERROR_MESSAGE);
+        $this->throwableRendererMock->expects($this->once())->method('render')->willReturn(new ErrorData(''));
+        $handler = new ErrorHandler($this->throwableRendererMock, $logger, $dispatcher);
+        $this->expectOutputString('');
         $handler->register();
         $callback = set_exception_handler(null);
         restore_exception_handler();
@@ -142,20 +143,20 @@ final class ErrorHandlerTest extends TestCase
 
     public function testDispatchFailurePreservesOutputAndExitCode(): void
     {
-        $this->assertDispatchFailureOutput("error: Application failed.\nerror: Failed to dispatch ApplicationError.\n");
+        $this->assertDispatchFailureOutput("error: Failed to dispatch ApplicationError.\n");
     }
 
     public function testDispatchFailureFallsBackToPhpErrorLog(): void
     {
         $this->assertDispatchFailureOutput(
-            "error: Application failed.\nFailed to dispatch ApplicationError: Dispatch failed.\n",
+            "Failed to dispatch ApplicationError: Dispatch failed.\n",
             failLogging: true,
         );
     }
 
     public function testShutdownContinuesWhenPhpErrorLogIsDisabled(): void
     {
-        $this->assertDispatchFailureOutput("error: Application failed.\n", failLogging: true, disableErrorLog: true);
+        $this->assertDispatchFailureOutput('', failLogging: true, disableErrorLog: true);
     }
 
     #[WithoutErrorHandler]
@@ -217,11 +218,11 @@ final class ErrorHandlerTest extends TestCase
     }
 
     private function assertDispatchFailureOutput(
-        string $expectedLog,
+        string $expectedDispatchLog,
         bool $failLogging = false,
         bool $disableErrorLog = false,
     ): void {
-        $options = ['-d', 'error_log='];
+        $options = ['-derror_log=', '-ddisplay_errors=stderr', '-doutput_buffering=0'];
         if ($disableErrorLog) {
             $options[] = '-ddisable_functions=error_log';
         }
@@ -233,7 +234,10 @@ final class ErrorHandlerTest extends TestCase
         );
 
         $this->assertSame(1, $exitCode, $log);
-        $this->assertSame(ThrowableRendererInterface::DEFAULT_ERROR_MESSAGE, $output);
-        $this->assertSame($expectedLog, $log);
+        $this->assertSame('{"ok":true}' . "\n", $output);
+        $this->assertSame(
+            "error: Application failed.\n" . ThrowableRendererInterface::DEFAULT_ERROR_MESSAGE . "\n" . $expectedDispatchLog,
+            $log,
+        );
     }
 }
