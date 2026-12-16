@@ -60,10 +60,7 @@ final class ConsoleRenderer implements ThrowableRendererInterface
     public function renderVerbose(Throwable $t, ?ServerRequestInterface $request = null): ErrorData
     {
         $display = $t instanceof CompositeException ? $t->getFirstException() : $t;
-        $name = $display::class;
-        if ($display instanceof FriendlyExceptionInterface) {
-            $name = $display->getName() . ' (' . $name . ')';
-        }
+        $name = ThrowableDescription::formatName($display::class, ThrowableDescription::friendlyName($display));
 
         $lines = [
             self::clean($name . ' (Code #' . $display->getCode() . ')'),

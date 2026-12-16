@@ -20,6 +20,7 @@ use Yiisoft\ErrorHandler\Exception\ErrorException;
 use Yiisoft\ErrorHandler\Exception\InvalidResponseException;
 use Yiisoft\ErrorHandler\Renderer\HtmlRenderer;
 use Yiisoft\ErrorHandler\SolutionProviderInterface;
+use Yiisoft\ErrorHandler\Tests\Support\FailingNameException;
 use Yiisoft\ErrorHandler\Tests\Support\FailingSolutionException;
 use Yiisoft\ErrorHandler\Tests\Support\TestDocBlockException;
 use Yiisoft\ErrorHandler\Tests\Support\TestSolutionProvider;
@@ -170,6 +171,20 @@ final class HtmlRendererTest extends TestCase
         $this->assertStringNotContainsString('--page-bg-color: ivory;', $html);
         $this->assertStringNotContainsString('<footer>', $html);
         $this->assertStringContainsString('<div class="version">', $html);
+    }
+
+    public function testFailedFriendlyNamePreservesErrorAndSolutions(): void
+    {
+        $renderer = new HtmlRenderer(solutionProviders: [new TestSolutionProvider('Check the configuration file.')]);
+        $exception = new FailingNameException('Invalid configuration');
+
+        $result = (string) $renderer->renderVerbose($exception);
+
+        $this->assertSame(FailingNameException::class, $renderer->getThrowableName($exception));
+        $this->assertStringContainsString('<span>' . FailingNameException::class . '</span>', $result);
+        $this->assertStringContainsString('Invalid configuration', $result);
+        $this->assertStringContainsString('Set the database host.', $result);
+        $this->assertStringContainsString('Check the configuration file.', $result);
     }
 
     public function testFailedFriendlySolutionPreservesErrorAndProviderSuggestions(): void

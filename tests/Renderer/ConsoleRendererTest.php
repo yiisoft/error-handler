@@ -12,6 +12,7 @@ use Yiisoft\ErrorHandler\CompositeException;
 use Yiisoft\ErrorHandler\Exception\InvalidResponseException;
 use Yiisoft\ErrorHandler\Renderer\ConsoleRenderer;
 use Yiisoft\ErrorHandler\SolutionProviderInterface;
+use Yiisoft\ErrorHandler\Tests\Support\FailingNameException;
 use Yiisoft\ErrorHandler\Tests\Support\FailingSolutionException;
 use Yiisoft\ErrorHandler\Tests\Support\TestDocBlockException;
 use Yiisoft\ErrorHandler\Tests\Support\TestSolutionProvider;
@@ -74,6 +75,19 @@ final class ConsoleRendererTest extends TestCase
         ]);
 
         $this->assertStringNotContainsString("\nSolution", (string) $renderer->renderVerbose($exception));
+    }
+
+    public function testFailedFriendlyNamePreservesErrorAndSolutions(): void
+    {
+        $renderer = new ConsoleRenderer(solutionProviders: [new TestSolutionProvider('Check the configuration file.')]);
+        $exception = new FailingNameException('Invalid configuration');
+
+        $result = (string) $renderer->renderVerbose($exception);
+
+        $this->assertStringStartsWith(FailingNameException::class . ' (Code #0)', $result);
+        $this->assertStringContainsString('Invalid configuration', $result);
+        $this->assertStringContainsString('Set the database host.', $result);
+        $this->assertStringContainsString('Check the configuration file.', $result);
     }
 
     public function testFailedFriendlySolutionPreservesErrorAndProviderSuggestions(): void

@@ -17,7 +17,6 @@ use Yiisoft\ErrorHandler\Renderer\Internal\SolutionRenderer;
 use Yiisoft\ErrorHandler\Renderer\Internal\ThrowableDescription;
 use Yiisoft\ErrorHandler\SolutionProviderInterface;
 use Yiisoft\ErrorHandler\ThrowableRendererInterface;
-use Yiisoft\FriendlyException\FriendlyExceptionInterface;
 use Yiisoft\Http\Header;
 use ReflectionException;
 use ReflectionFunction;
@@ -229,6 +228,9 @@ final class HtmlRenderer implements ThrowableRendererInterface
                 }
             }
 
+            $friendlyName = ThrowableDescription::friendlyName($displayThrowable);
+            $parameters['friendlyName'] = $friendlyName;
+            $parameters['exceptionTitle'] = ThrowableDescription::formatName($displayThrowable::class, $friendlyName);
             $parameters['footer'] = $footer;
             $parameters['additionalCss'] = $cssFile === null ? null : (string) @file_get_contents($cssFile);
         }
@@ -513,13 +515,7 @@ final class HtmlRenderer implements ThrowableRendererInterface
      */
     public function getThrowableName(Throwable $throwable): string
     {
-        $name = $throwable::class;
-
-        if ($throwable instanceof FriendlyExceptionInterface) {
-            $name = $throwable->getName() . ' (' . $name . ')';
-        }
-
-        return $name;
+        return ThrowableDescription::formatName($throwable::class, ThrowableDescription::friendlyName($throwable));
     }
 
     public function removeAnonymous(string $value): string

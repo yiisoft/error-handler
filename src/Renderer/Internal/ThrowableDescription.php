@@ -17,12 +17,31 @@ use function str_starts_with;
 use function trim;
 
 /**
- * Selects the friendly exception's solution or extracts Markdown from the exception class's PHPDoc.
+ * Reads exception names and descriptions while isolating failures in friendly exceptions.
  *
  * @internal
  */
 final class ThrowableDescription
 {
+    public static function friendlyName(Throwable $throwable): ?string
+    {
+        if (!$throwable instanceof FriendlyExceptionInterface) {
+            return null;
+        }
+
+        try {
+            return $throwable->getName();
+        } catch (Throwable) {
+            // A failed name lookup must not hide the original exception.
+            return null;
+        }
+    }
+
+    public static function formatName(string $class, ?string $friendlyName): string
+    {
+        return $friendlyName === null ? $class : "$friendlyName ($class)";
+    }
+
     /**
      * Returns the friendly solution or the class PHPDoc description as Markdown.
      */
