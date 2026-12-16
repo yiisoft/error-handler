@@ -27,7 +27,7 @@ use function sprintf;
 use function stream_isatty;
 use function trim;
 
-use const STDOUT;
+use const STDERR;
 
 /**
  * Formats errors for a terminal or redirected console output.
@@ -38,7 +38,7 @@ final class ConsoleRenderer implements ThrowableRendererInterface
     private readonly SolutionRenderer $solutionRenderer;
 
     /**
-     * @param bool|null $colors Enable ANSI colors. By default, detect an interactive standard output.
+     * @param bool|null $colors Enable ANSI colors. By default, detect whether standard error is a terminal.
      * @param SolutionProviderInterface[] $solutionProviders Additional solutions for verbose output, in display order.
      */
     public function __construct(
@@ -47,7 +47,7 @@ final class ConsoleRenderer implements ThrowableRendererInterface
     ) {
         $this->solutionRenderer = SolutionRenderer::fromProviders($solutionProviders);
         $this->colors = $colors ?? (
-            defined('STDOUT') && function_exists('stream_isatty') && stream_isatty(STDOUT)
+            defined('STDERR') && function_exists('stream_isatty') && stream_isatty(STDERR)
             && (string) getenv('NO_COLOR') === '' && getenv('TERM') !== 'dumb'
         );
     }

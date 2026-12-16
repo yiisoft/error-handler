@@ -143,7 +143,7 @@ Verbose output includes the exception class, message, source location, friendly 
 previous exceptions and stack trace. Markdown links keep their destinations and code blocks are indented.
 Production output contains only a generic error message.
 
-The renderer uses ANSI colors when standard output is a terminal, unless `NO_COLOR` is nonempty or `TERM=dumb`.
+The renderer uses ANSI colors when standard error is a terminal, unless `NO_COLOR` is nonempty or `TERM=dumb`.
 Pass `colors: true` or `colors: false` to override detection. When writing to a Symfony Console output,
 use its decoration setting and raw output mode to preserve literal text.
 
