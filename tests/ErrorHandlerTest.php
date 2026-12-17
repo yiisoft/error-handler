@@ -9,6 +9,7 @@ use PHPUnit\Framework\Attributes\WithoutErrorHandler;
 use PHPUnit\Framework\TestCase;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LogLevel;
+use ReflectionMethod;
 use RuntimeException;
 use Throwable;
 use Yiisoft\ErrorHandler\ErrorData;
@@ -18,9 +19,14 @@ use Yiisoft\ErrorHandler\Tests\Support\PhpSubprocess;
 use Yiisoft\ErrorHandler\ThrowableRendererInterface;
 use Yiisoft\Test\Support\Log\SimpleLogger;
 
+use function file_get_contents;
+use function http_response_code;
 use function restore_error_handler;
 use function restore_exception_handler;
 use function set_exception_handler;
+use function sys_get_temp_dir;
+use function tempnam;
+use function unlink;
 
 final class ErrorHandlerTest extends TestCase
 {
@@ -111,6 +117,49 @@ final class ErrorHandlerTest extends TestCase
 
         $this->errorHandler->debug(false);
         $this->errorHandler->handle($throwable);
+    }
+
+    #[RunInSeparateProcess]
+    public function testWebErrorSetsStatusBeforeRenderingAndOutputsResponse(): void
+    {
+        $status = null;
+        $this->throwableRendererMock->expects($this->once())->method('render')->willReturnCallback(
+            static function () use (&$status): ErrorData {
+                $status = http_response_code();
+                return new ErrorData('Error page');
+            },
+        );
+
+        $this->expectOutputString('Error page');
+        (new ReflectionMethod(ErrorHandler::class, 'renderError'))->invoke(
+            $this->errorHandler,
+            new RuntimeException(),
+            false,
+        );
+
+        $this->assertSame(500, $status);
+    }
+
+    public function testClosedStderrFallsBackToPhpErrorLog(): void
+    {
+        $file = tempnam(sys_get_temp_dir(), 'yii-error-');
+        $this->assertNotFalse($file);
+
+        try {
+            [$exitCode, $output] = PhpSubprocess::run(
+                __DIR__ . '/fixtures/closed-stderr.php',
+                [],
+                ["-derror_log=$file"],
+            );
+
+            $this->assertSame(1, $exitCode);
+            $this->assertSame('', $output);
+            $log = file_get_contents($file);
+            $this->assertStringContainsString(ThrowableRendererInterface::DEFAULT_ERROR_MESSAGE, $log);
+            $this->assertStringNotContainsString('Private exception message.', $log);
+        } finally {
+            unlink($file);
+        }
     }
 
     #[RunInSeparateProcess]

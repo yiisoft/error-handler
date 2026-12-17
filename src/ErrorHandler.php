@@ -25,6 +25,7 @@ use function set_error_handler;
 use function set_exception_handler;
 use function str_ends_with;
 use function str_repeat;
+use function strlen;
 
 use const DEBUG_BACKTRACE_IGNORE_ARGS;
 use const PHP_SAPI;
@@ -224,18 +225,7 @@ final class ErrorHandler
         // Disable error capturing to avoid recursive errors while handling exceptions.
         $this->unregister();
 
-        if (self::IS_CLI) {
-            $output = (string) $this->handle($t);
-            if ($output !== '') {
-                file_put_contents('php://stderr', str_ends_with($output, "\n") ? $output : $output . "\n");
-            }
-        } else {
-            // Set the status before rendering in case the renderer sends headers or fails.
-            http_response_code(Status::INTERNAL_SERVER_ERROR);
-
-            /** @psalm-suppress TaintedInput Escaping the output is the renderer's responsibility. */
-            echo $this->handle($t);
-        }
+        $this->renderError($t, self::IS_CLI);
 
         try {
             $this->eventDispatcher?->dispatch(new ApplicationError($t));
@@ -251,6 +241,39 @@ final class ErrorHandler
         );
 
         register_shutdown_function($handler);
+    }
+
+    private function renderError(Throwable $t, bool $isCli): void
+    {
+        if ($isCli) {
+            $this->writeToStderr((string) $this->handle($t));
+            return;
+        }
+
+        // Set the status before rendering in case the renderer sends headers or fails.
+        http_response_code(Status::INTERNAL_SERVER_ERROR);
+
+        /** @psalm-suppress TaintedInput Escaping the output is the renderer's responsibility. */
+        echo $this->handle($t);
+    }
+
+    private function writeToStderr(string $output): void
+    {
+        if ($output === '') {
+            return;
+        }
+
+        if (!function_exists('file_put_contents') || @file_put_contents('php://stderr', $output) !== strlen($output)) {
+            if (function_exists('error_log')) {
+                @error_log($output);
+            }
+            return;
+        }
+
+        // Avoid copying a potentially large report when memory is exhausted.
+        if (!str_ends_with($output, "\n")) {
+            @file_put_contents('php://stderr', "\n");
+        }
     }
 
     private function logDispatchFailure(Throwable $t): void
