@@ -197,6 +197,16 @@ renderer as `$this`. For example, you can keep the server link alongside your ow
 
 To replace an entire page, pass its PHP template path as `template` for production or `verboseTemplate` for development.
 
+#### Sharing a stack trace
+
+Use **Preview primary stack trace** to inspect or select the text copied by the exception card.
+It includes the primary exception class, source locations and calls. It omits messages, arguments,
+other exceptions, request data and logs. The separate cURL action can include sensitive request data.
+
+Pass the absolute project directory as `new HtmlRenderer(projectRoot: '/srv/shop')` to display
+`/srv/shop/src/Cart.php` as `src/Cart.php` in this text. Paths outside that directory and paths
+without a configured root stay unchanged. Review them before sharing. This setting leaves IDE links alone.
+
 ### Using a factory to create a response
 
 `Yiisoft\ErrorHandler\ThrowableResponseFactory` renders `Throwable` object and produces a response according to the content type provided by the client.

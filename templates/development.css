@@ -444,6 +444,18 @@ header .previous h3 {
     fill: var(--icon-hover-color);
 }
 
+.trace-preview summary {
+    cursor: pointer;
+    margin-top: 1em;
+}
+
+.trace-preview textarea {
+    box-sizing: border-box;
+    width: 100%;
+    font-family: monospace;
+}
+
+.trace-copied,
 #copied {
     display: none;
     position: absolute;

@@ -48,6 +48,7 @@ use function unlink;
 
 use const DIRECTORY_SEPARATOR;
 use const PHP_VERSION_ID;
+use const E_WARNING;
 
 final class HtmlRendererTest extends TestCase
 {
@@ -1027,6 +1028,22 @@ final class HtmlRendererTest extends TestCase
         $renderer = new HtmlRenderer(traceFileMap: $traceFileMap);
         $result = $this->invokeMethod($renderer, 'mapFilePath', ['file' => $file]);
         $this->assertSame($expected, $result);
+    }
+
+    public function testShareableTrace(): void
+    {
+        $error = new ErrorException('secret message', 0, E_WARNING, '/srv/shop/cart.php', 3, null, [
+            ['file' => '/srv/shop/src/pay.php', 'line' => 5, 'function' => 'pay', 'args' => ['secret token']],
+            ['file' => '/srv/shop-old/job.php', 'function' => '{closure:/srv/shop/cart.php:3}'],
+            ['function' => 'array_map'],
+        ]);
+        $html = (string) (new HtmlRenderer(projectRoot: '/srv/shop/'))->renderVerbose($error);
+        $this->assertSame(1, preg_match('~<textarea readonly[^>]*>(.*?)</textarea>~s', $html, $matches));
+        $this->assertSame(
+            ErrorException::class . " in cart.php:3\n#0 src/pay.php:5 pay()\n#1 /srv/shop-old/job.php {closure}()\n"
+            . '#2 [internal function] array_map()',
+            $matches[1],
+        );
     }
 
     public function testTraceFileMapAppliedInCallStack(): void

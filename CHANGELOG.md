@@ -14,6 +14,7 @@
 - Chg #152: Remove deprecated `$traceHeaderLine` from `HtmlRenderer` (@samdark)
 - Chg #121: Make the logger optional and move it after the default renderer in `ErrorHandler::__construct()` (@samdark)
 - Chg #144: Make `ErrorException` and `UserException` final (@samdark)
+- Enh #189: Preview and copy the primary stack trace with project-relative paths (@samdark)
 - Enh #71: Throw a friendly exception when an `ExceptionResponder` callable returns an invalid response (@samdark)
 - Chg #201: Use the PSR-3 `exception` log context key in `ErrorHandler` (@samdark)
 - Bug #85: Log failures when dispatching `ApplicationError` without interrupting shutdown (@samdark)
