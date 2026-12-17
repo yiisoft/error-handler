@@ -14,12 +14,16 @@ use Psr\Http\Message\ServerRequestInterface;
 use ReflectionClass;
 use ReflectionObject;
 use RuntimeException;
-use Throwable;
+use TypeError;
 use Yiisoft\ErrorHandler\CompositeException;
 use Yiisoft\ErrorHandler\Exception\ErrorException;
 use Yiisoft\ErrorHandler\Exception\InvalidResponseException;
 use Yiisoft\ErrorHandler\Renderer\HtmlRenderer;
+use Yiisoft\ErrorHandler\SolutionProviderInterface;
+use Yiisoft\ErrorHandler\Tests\Support\FailingNameException;
+use Yiisoft\ErrorHandler\Tests\Support\FailingSolutionException;
 use Yiisoft\ErrorHandler\Tests\Support\TestDocBlockException;
+use Yiisoft\ErrorHandler\Tests\Support\TestSolutionProvider;
 use Yiisoft\ErrorHandler\Tests\Support\TestEmptyDescriptionDocBlockException;
 use Yiisoft\ErrorHandler\Tests\Support\TestExceptionWithoutDocBlock;
 use Yiisoft\ErrorHandler\Tests\Support\TestHelper;
@@ -169,14 +173,52 @@ final class HtmlRendererTest extends TestCase
         $this->assertStringContainsString('<div class="version">', $html);
     }
 
+    public function testFailedFriendlyNamePreservesErrorAndSolutions(): void
+    {
+        $renderer = new HtmlRenderer(solutionProviders: [new TestSolutionProvider('Check the configuration file.')]);
+        $exception = new FailingNameException('Invalid configuration');
+
+        $result = (string) $renderer->renderVerbose($exception);
+
+        $this->assertSame(FailingNameException::class, $renderer->getThrowableName($exception));
+        $this->assertStringContainsString('<span>' . FailingNameException::class . '</span>', $result);
+        $this->assertStringContainsString('Invalid configuration', $result);
+        $this->assertStringContainsString('Set the database host.', $result);
+        $this->assertStringContainsString('Check the configuration file.', $result);
+    }
+
+    public function testFailedFriendlySolutionPreservesErrorAndProviderSuggestions(): void
+    {
+        $renderer = new HtmlRenderer(solutionProviders: [new TestSolutionProvider('Check the configuration file.')]);
+
+        $result = (string) $renderer->renderVerbose(new FailingSolutionException('Invalid configuration'));
+
+        $this->assertStringContainsString('Invalid configuration', $result);
+        $this->assertStringContainsString('Check the configuration file.', $result);
+    }
+
+    public function testEmptyImageDoesNotCreateAnEmptySolution(): void
+    {
+        $renderer = new HtmlRenderer(solutionProviders: [
+            new TestSolutionProvider('![](https://example.com/image.png)'),
+            new TestSolutionProvider('**0**'),
+        ]);
+
+        $html = (string) $renderer->renderVerbose(new RuntimeException());
+
+        $this->assertSame(1, substr_count($html, '<div class="exception-description">'));
+        $this->assertStringContainsString('<strong>0</strong>', $html);
+    }
+
     public function testAdditionalSolutionsFollowTheFriendlySolutionInProviderOrder(): void
     {
         $exception = new InvalidResponseException(RuntimeException::class, 'int', new RuntimeException());
         $renderer = new HtmlRenderer(solutionProviders: [
-            static fn(Throwable $t): ?string => $t === $exception ? 'Check **configuration**.' : null,
-            static fn(Throwable $t): ?string => null,
-            static fn(Throwable $t): string => '  ',
-            static fn(Throwable $t): Uri => new Uri('https://example.com/help'),
+            new TestSolutionProvider('Check **configuration**.', $exception),
+            new TestSolutionProvider(null),
+            new TestSolutionProvider('  '),
+            new TestSolutionProvider('[unused]: https://example.com'),
+            new TestSolutionProvider(new Uri('https://example.com/help')),
         ]);
 
         $result = (string) $renderer->renderVerbose(new CompositeException($exception, new RuntimeException()));
@@ -190,11 +232,11 @@ final class HtmlRendererTest extends TestCase
 
     public function testFailedProviderPreservesDescriptionAndLaterSolutions(): void
     {
+        $failedProvider = $this->createStub(SolutionProviderInterface::class);
+        $failedProvider->method('getSolution')->willThrowException(new RuntimeException('Provider failed'));
         $renderer = new HtmlRenderer(solutionProviders: [
-            static function (Throwable $t): never {
-                throw new RuntimeException('Provider failed');
-            },
-            static fn(Throwable $t): string => 'Try `composer install`.',
+            $failedProvider,
+            new TestSolutionProvider('Try `composer install`.'),
         ]);
 
         $result = (string) $renderer->renderVerbose(new TestDocBlockException());
@@ -205,17 +247,18 @@ final class HtmlRendererTest extends TestCase
 
     public function testNonVerboseOutputSkipsSolutionProviders(): void
     {
-        $calls = 0;
-        $renderer = new HtmlRenderer(solutionProviders: [
-            static function (Throwable $t) use (&$calls): string {
-                $calls++;
-                return 'Development only';
-            },
-        ]);
+        $provider = $this->createMock(SolutionProviderInterface::class);
+        $provider->expects($this->never())->method('getSolution');
 
+        $renderer = new HtmlRenderer(solutionProviders: [$provider]);
         $renderer->render(new RuntimeException());
+    }
 
-        $this->assertSame(0, $calls);
+    public function testRejectsCallableWithoutSolutionProviderInterface(): void
+    {
+        $this->expectException(TypeError::class);
+
+        new HtmlRenderer(solutionProviders: [static fn(): string => 'Legacy provider']);
     }
 
     public function testVerboseOutputRendersThrowableDescriptionFromDocComment(): void
@@ -269,6 +312,36 @@ final class HtmlRendererTest extends TestCase
         $this->assertStringContainsString('Test summary with <code>RuntimeException</code>.', $result);
     }
 
+    public function testMarkdownEscapesRawHtmlAndRestrictsLinks(): void
+    {
+        $html = (new HtmlRenderer())->parseMarkdown(<<<'MD'
+            **Check** [docs](https://example.com/?q=a&lang=en).
+
+            <img src="example" onerror="bad()">
+            <a href="https://example.com" onclick="bad()">link</a>
+
+            [Unsafe](javascript:bad(1)) and [reference][ref].
+
+            [ref]: data:text/html,example
+
+            ![<b>Remote image</b> & text](https://example.com/image.png)
+
+            ```php
+            echo "<sample>";
+            ```
+            MD);
+
+        $this->assertStringContainsString('<strong>Check</strong>', $html);
+        $this->assertStringContainsString('<a href="https://example.com/?q=a&amp;lang=en">docs</a>', $html);
+        $this->assertSame(1, substr_count($html, '<a '));
+        $this->assertStringContainsString('&lt;img src="example" onerror="bad()"&gt;', $html);
+        $this->assertStringNotContainsString('<img', $html);
+        $this->assertStringContainsString('Unsafe (<code>javascript:bad(1)</code>)', $html);
+        $this->assertStringContainsString('reference (<code>data:text/html,example</code>)', $html);
+        $this->assertStringContainsString('&lt;b&gt;Remote image&lt;/b&gt; &amp; text', $html);
+        $this->assertStringContainsString('<code class="language-php">echo "&lt;sample&gt;";</code>', $html);
+    }
+
     public function testVerboseOutputEscapesUnsafeThrowableDescriptionLinks(): void
     {
         $renderer = new HtmlRenderer();
@@ -279,11 +352,11 @@ final class HtmlRendererTest extends TestCase
         preg_match('/<div class="exception-description">(.*?)<\/div>/s', $result, $matches);
         $description = $matches[1] ?? '';
 
-        $this->assertStringNotContainsString('href="javascript:alert(1)"', $result);
+        $this->assertStringNotContainsString('<a href="javascript:alert(1)"', $result);
         $this->assertNotSame('', $description);
         $this->assertStringNotContainsString('<img', $description);
         $this->assertStringContainsString(
-            '&lt;img src=&quot;x&quot; onerror=&quot;alert(1)&quot;&gt;',
+            '&lt;img src="x" onerror="alert(1)"&gt;',
             $description,
         );
         $this->assertStringContainsString('Click me (<code>javascript:alert(1)</code>)', $result);
@@ -304,18 +377,18 @@ final class HtmlRendererTest extends TestCase
         $description = $matches[1] ?? '';
 
         $this->assertNotSame('', $description);
-        $this->assertStringNotContainsString('href="javascript:alert(document.domain)"', $description);
-        $this->assertStringNotContainsString('href="javascript:alert(\'html-link\')"', $description);
+        $this->assertStringNotContainsString('<a href="javascript:alert(document.domain)"', $description);
+        $this->assertStringNotContainsString('<a href="javascript:alert(\'html-link\')"', $description);
         $this->assertStringNotContainsString('<img', $description);
         $this->assertStringNotContainsString('<svg', $description);
-        $this->assertStringContainsString('Click me (<code>javascript:alert(document.domain</code>))', $description);
-        $this->assertStringContainsString('!Image payload (<code>javascript:alert(&#039;img&#039;</code>))', $description);
+        $this->assertStringContainsString('Click me (<code>javascript:alert(document.domain)</code>)', $description);
+        $this->assertStringContainsString('<p>Image payload</p>', $description);
         $this->assertStringContainsString(
-            '&lt;a href=&quot;javascript:alert(&#039;html-link&#039;)&quot;&gt;Raw HTML link&lt;/a&gt;',
+            '&lt;a href="javascript:alert(\'html-link\')"&gt;Raw HTML link&lt;/a&gt;',
             $description,
         );
         $this->assertStringContainsString(
-            '&lt;svg onload=&quot;alert(&#039;svg&#039;)&quot;&gt;&lt;/svg&gt;',
+            '&lt;svg onload="alert(\'svg\')"&gt;&lt;/svg&gt;',
             $description,
         );
     }
@@ -331,9 +404,9 @@ final class HtmlRendererTest extends TestCase
         $description = $matches[1] ?? '';
 
         $this->assertNotSame('', $description);
-        $this->assertStringContainsString('Encoded payload (<code>JaVaScRiPt:alert(1</code>))', $description);
+        $this->assertStringContainsString('Encoded payload (<code>JaVaScRiPt:alert(1)</code>)', $description);
         $this->assertStringContainsString(
-            'Data URL (<code>data:text/html,&lt;script&gt;alert(1</code>)&lt;/script&gt;)',
+            'Data URL (<code>data:text/html,&lt;script&gt;alert(1)&lt;/script&gt;</code>)',
             $description,
         );
         $this->assertStringContainsString(
@@ -356,27 +429,27 @@ final class HtmlRendererTest extends TestCase
         $this->assertStringNotContainsString('<a href=', $description);
         $this->assertStringNotContainsString('<img', $description);
         $this->assertStringContainsString(
-            '&lt;a href=&quot;&amp;#0000106&amp;#0000097&amp;#0000118',
+            '&lt;a href="&amp;#0000106&amp;#0000097&amp;#0000118',
             $description,
         );
         $this->assertStringContainsString(
-            '&lt;a href=&quot;jav&amp;#x09;ascript:alert(&#039;XSS&#039;);&quot;&gt;Encoded tab payload&lt;/a&gt;',
+            '&lt;a href="jav&amp;#x09;ascript:alert(\'XSS\');"&gt;Encoded tab payload&lt;/a&gt;',
             $description,
         );
         $this->assertStringContainsString(
-            '&lt;img src= onmouseover=&quot;alert(&#039;xss&#039;)&quot;&gt;',
+            '&lt;img src= onmouseover="alert(\'xss\')"&gt;',
             $description,
         );
         $this->assertStringContainsString(
-            '&lt;img onmouseover=&quot;alert(&#039;xss&#039;)&quot;&gt;',
+            '&lt;img onmouseover="alert(\'xss\')"&gt;',
             $description,
         );
         $this->assertStringContainsString(
-            '&lt;img dynsrc=&quot;javascript:alert(&#039;XSS&#039;)&quot;&gt;',
+            '&lt;img dynsrc="javascript:alert(\'XSS\')"&gt;',
             $description,
         );
         $this->assertStringContainsString(
-            '&lt;img lowsrc=&quot;javascript:alert(&#039;XSS&#039;)&quot;&gt;',
+            '&lt;img lowsrc="javascript:alert(\'XSS\')"&gt;',
             $description,
         );
     }

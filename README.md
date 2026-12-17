@@ -102,6 +102,7 @@ $errorHandler->unregister();
 
 The following renderers are available out of the box:
 
+- `Yiisoft\ErrorHandler\Renderer\ConsoleRenderer` - Formats errors for a terminal or redirected output.
 - `Yiisoft\ErrorHandler\Renderer\HeaderRenderer` - Renders error into HTTP headers. It is used for HEAD requests.
 - `Yiisoft\ErrorHandler\Renderer\HtmlRenderer` - Renders error into HTML.
 - `Yiisoft\ErrorHandler\Renderer\JsonRenderer` - Renders error into JSON.
@@ -124,6 +125,34 @@ $errorHandler = new ErrorHandler($renderer, $logger);
 
 For more information about creating your own renders and examples of rendering error data,
 [see here](https://yiisoft.github.io/docs/guide/runtime/handling-errors.html#rendering-error-data).
+
+#### Console errors
+
+The `di-console` configuration selects `ConsoleRenderer` for `ErrorHandler`. You can also use it directly in a CLI script.
+
+```php
+use Yiisoft\ErrorHandler\ErrorHandler;
+use Yiisoft\ErrorHandler\Renderer\ConsoleRenderer;
+
+$handler = new ErrorHandler(new ConsoleRenderer());
+$handler->debug(true); // Development only.
+$handler->register();
+```
+
+Verbose output includes the exception class, message, source location, friendly solution or class PHPDoc description,
+previous exceptions and stack trace. Markdown links keep their destinations and code blocks are indented.
+Production output contains only a generic error message.
+
+The renderer uses ANSI colors when standard error is a terminal, unless `NO_COLOR` is nonempty or `TERM=dumb`.
+Pass `colors: true` or `colors: false` to override detection. When writing to a Symfony Console output,
+use its decoration setting and raw output mode to preserve literal text.
+
+```php
+use Symfony\Component\Console\Output\OutputInterface;
+
+$renderer = new ConsoleRenderer(colors: $output->isDecorated());
+$output->write((string) $renderer->renderVerbose($exception), false, OutputInterface::OUTPUT_RAW);
+```
 
 #### Customizing the development error page
 
@@ -309,6 +338,10 @@ Pass a `Psr\EventDispatcher\EventDispatcherInterface` to `ErrorCatcher` or `Erro
 
 `HtmlRenderer` supports [friendly exceptions](https://github.com/yiisoft/friendly-exception/).
 
+Both HTML and console renderers use [Parsedown](https://github.com/erusev/parsedown) for Markdown.
+The HTML renderer escapes raw HTML, makes only HTTP and HTTPS links clickable, and displays image descriptions
+without requesting the images. Use explicit Markdown links such as `[guide](https://www.yiiframework.com/)`.
+
 Code blocks in solution markdown support language syntax highlight:
 
 | Language   | Aliases                                                |
@@ -335,28 +368,37 @@ For example:
 
 ### Additional solutions
 
-Pass callables to `HtmlRenderer` to suggest fixes on the development error page. For example, an application that
-reads JSON configuration files can suggest fixes based on the error code.
+Implement `SolutionProviderInterface` to suggest fixes in verbose HTML and console output.
+For example, a provider can suggest how to fix a JSON encoding error.
 
 ```php
+use Yiisoft\ErrorHandler\Renderer\ConsoleRenderer;
 use Yiisoft\ErrorHandler\Renderer\HtmlRenderer;
+use Yiisoft\ErrorHandler\SolutionProviderInterface;
 
-$renderer = new HtmlRenderer(solutionProviders: [
-    static fn (Throwable $e): ?string => $e instanceof JsonException
-        ? 'Check the configuration file with a **JSON validator**.'
-        : null,
-    static fn (Throwable $e): ?string => $e instanceof JsonException && $e->getCode() === JSON_ERROR_UTF8
-        ? 'Save the configuration file as `UTF-8`.'
-        : null,
-]);
+final class JsonEncodingSolutionProvider implements SolutionProviderInterface
+{
+    public function getSolution(Throwable $throwable): ?string
+    {
+        if ($throwable instanceof JsonException && $throwable->getCode() === JSON_ERROR_UTF8) {
+            return 'Save the JSON file as `UTF-8`.';
+        }
+
+        return null;
+    }
+}
+
+$providers = [new JsonEncodingSolutionProvider()];
+$htmlRenderer = new HtmlRenderer(solutionProviders: $providers);
+$consoleRenderer = new ConsoleRenderer(solutionProviders: $providers);
 ```
 
-Each provider receives the displayed throwable (the first exception in a `CompositeException`). Return trusted
-Markdown as a string or a `Stringable` object, or return `null` to skip the exception. Avoid including untrusted
-input in Markdown. The renderer skips blank results and providers that throw.
+Each provider receives the displayed throwable (the first exception in a `CompositeException`). Return
+Markdown as a string or a `Stringable` object, or return `null` to skip the exception. Both renderers skip
+blank results and providers that throw.
 
 `renderVerbose()` displays suggestions in the order supplied, after the friendly exception solution or PHPDoc
-description. Custom verbose templates receive the rendered HTML fragments in `$solutions`. The existing
+description. Custom verbose HTML templates receive the rendered HTML fragments in `$solutions`. The existing
 `$exceptionDescription` remains available. `render()` never calls the providers.
 
 ## Documentation

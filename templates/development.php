@@ -3,7 +3,6 @@
 use Psr\Http\Message\ServerRequestInterface;
 use Yiisoft\ErrorHandler\Exception\ErrorException;
 use Yiisoft\ErrorHandler\Renderer\HtmlRenderer;
-use Yiisoft\FriendlyException\FriendlyExceptionInterface;
 
 /**
  * @var ServerRequestInterface|null $request
@@ -11,6 +10,8 @@ use Yiisoft\FriendlyException\FriendlyExceptionInterface;
  * @var string|null $footer
  * @var Throwable $throwable
  * @var Throwable $displayThrowable
+ * @var string|null $friendlyName
+ * @var string $exceptionTitle
  * @var string $exceptionClass
  * @var string $exceptionMessage
  * @var string|null $exceptionDescription
@@ -30,7 +31,7 @@ $theme = $_COOKIE['yii-exception-theme'] ?? '';
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>
-        <?= $this->htmlEncode($this->getThrowableName($displayThrowable)) ?>
+        <?= $this->htmlEncode($exceptionTitle) ?>
     </title>
     <style>
         <?= file_get_contents(__DIR__ . '/development.css') ?>
@@ -78,12 +79,12 @@ $theme = $_COOKIE['yii-exception-theme'] ?? '';
     <div class="exception-card">
         <div class="exception-class">
             <?php
-            if ($displayThrowable instanceof FriendlyExceptionInterface): ?>
-                <span><?= $this->htmlEncode($displayThrowable->getName())?></span>
+            if ($friendlyName !== null): ?>
+                <span><?= $this->htmlEncode($friendlyName) ?></span>
                 &mdash;
-                <?= $exceptionClass ?>
+                <?= $this->htmlEncode($exceptionClass) ?>
             <?php else: ?>
-                <span><?= $exceptionClass ?></span>
+                <span><?= $this->htmlEncode($exceptionClass) ?></span>
             <?php endif ?>
             (Code #<?= $displayThrowable->getCode() ?>)
         </div>

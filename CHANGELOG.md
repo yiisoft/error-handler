@@ -2,6 +2,7 @@
 
 ## 5.0.0 under development
 
+- Chg #205: Render Markdown with Parsedown in safe mode and add `ConsoleRenderer` for CLI errors (@samdark)
 - Enh #84: Allow custom CSS and a footer template on the development error page (@samdark)
 - Enh #104, #168: Render exception class PHPDoc description with safe markdown links in HTML debug output (@dbuhonov, @vjik)
 - Chg #162: Replace deprecated `ThrowableResponseFactory` class usage to new one, and remove it (@vjik)
@@ -16,6 +17,7 @@
 - Enh #71: Throw a friendly exception when an `ExceptionResponder` callable returns an invalid response (@samdark)
 - Chg #201: Use the PSR-3 `exception` log context key in `ErrorHandler` (@samdark)
 - Bug #85: Log failures when dispatching `ApplicationError` without interrupting shutdown (@samdark)
+- Enh #108, #205: Support multiple solutions via `SolutionProviderInterface` in HTML and console debug output (@samdark)
 - Enh #108: Support multiple solution providers in the HTML debug page (@samdark)
 - Chg #206: Write uncaught CLI errors to standard error and skip HTTP status handling (@samdark)
 

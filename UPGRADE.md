@@ -9,6 +9,12 @@ application when you upgrade the package from one version to another.
 
 ## Upgrade from 4.x
 
+- If you used the development version of `HtmlRenderer` with callable solution providers, move each
+  callable's logic to `getSolution(Throwable $throwable)` on a `Yiisoft\ErrorHandler\SolutionProviderInterface`
+  implementation. Pass instances in the same `solutionProviders` array to either renderer.
+- `HtmlRenderer::parseMarkdown()` now uses Parsedown in safe mode. Replace inline HTML with Markdown.
+  Raw HTML appears as text, images show their alt text, and links must explicitly target HTTP or HTTPS.
+  Add `cebe/markdown` to your own dependencies if your code uses it directly.
 - If your logger reads `$context['throwable']` from `ErrorHandler` log entries, update it to read
   `$context['exception']` as specified by PSR-3.
 - In CLI and phpdbg, the registered `ErrorHandler` now writes uncaught errors to standard error.
