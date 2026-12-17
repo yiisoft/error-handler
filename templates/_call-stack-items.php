@@ -5,6 +5,7 @@ use Yiisoft\ErrorHandler\Renderer\HtmlRenderer;
 /**
  * @psalm-var array<int, string> $applicationItems
  * @psalm-var array<int, array<int, string>> $vendorItemGroups
+ * @var bool $canFilter
  * @var HtmlRenderer $this
  */
 
@@ -52,6 +53,11 @@ foreach ($vendorItemGroups as $key => $vendorItemGroup) {
     $insertItem($applicationItems, [$firstIndex => $itemGroupContent]);
 }
 ?>
+<?php if ($canFilter): ?>
+    <label class="stack-filter" hidden>
+        <input type="checkbox"> Show full stack including vendor frames
+    </label>
+<?php endif ?>
 <ul>
     <?php foreach ($applicationItems as $applicationItem): ?>
         <?= $applicationItem ?>

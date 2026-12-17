@@ -457,6 +457,7 @@ header .previous h3 {
 /* end header */
 
 main {
+    margin-top: -200px;
     margin-left: 100px;
     margin-right: 100px;
 }
@@ -507,6 +508,17 @@ main {
 }
 
 /* call stack */
+.call-stack.application-only [data-vendor],
+.call-stack.application-only .call-stack-vendor-group {
+    display: none;
+}
+
+.stack-filter:not([hidden]) {
+    display: inline-block;
+    margin-bottom: 1em;
+    cursor: pointer;
+}
+
 .call-stack ul li,
 .request {
     border: 2px solid var(--border-color);
@@ -514,10 +526,6 @@ main {
     background: var(--bg-color);
     margin-bottom: 30px;
     border-radius: 3px;
-}
-
-.call-stack > ul > li:first-child {
-    margin-top: -200px;
 }
 
 .call-stack > ul > li:last-child {

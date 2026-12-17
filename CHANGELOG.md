@@ -12,6 +12,7 @@
 - New #171: Add `$traceFileMap` parameter to `HtmlRenderer` for mapping file paths in trace links (@WarLikeLaux)
 - Bug #126: Respect `XDEBUG_MODE` overrides when collecting stack traces with Xdebug 3 (@samdark)
 - Chg #152: Remove deprecated `$traceHeaderLine` from `HtmlRenderer` (@samdark)
+- Enh #190: Switch between application frames and the full stack on the development page (@samdark)
 - Chg #121: Make the logger optional and move it after the default renderer in `ErrorHandler::__construct()` (@samdark)
 - Chg #144: Make `ErrorException` and `UserException` final (@samdark)
 - Enh #71: Throw a friendly exception when an `ExceptionResponder` callable returns an invalid response (@samdark)

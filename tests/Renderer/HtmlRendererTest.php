@@ -48,6 +48,7 @@ use function unlink;
 
 use const DIRECTORY_SEPARATOR;
 use const PHP_VERSION_ID;
+use const E_WARNING;
 
 final class HtmlRendererTest extends TestCase
 {
@@ -581,6 +582,23 @@ final class HtmlRendererTest extends TestCase
 
         $errorData = $renderer->renderVerbose($exception, $this->createServerRequestMock());
         $this->assertStringContainsString($previousExceptionMessage, (string) $errorData);
+    }
+
+    public function testStackFilterRequiresBothApplicationAndVendorFrames(): void
+    {
+        $renderer = new HtmlRenderer();
+        $this->setVendorPaths($renderer, [__DIR__]);
+        $vendor = ['file' => __DIR__ . '/HeaderRendererTest.php', 'line' => 10];
+        $app = ['file' => 'app.php', 'line' => 20];
+        $error = new \ErrorException('error', 0, E_WARNING, 'error.php', 1);
+        $html = $renderer->renderCallStack($error, [$vendor, $app, $vendor, $vendor]);
+
+        $this->assertStringContainsString('class="stack-filter"', $html);
+        $this->assertSame(3, substr_count($html, 'data-vendor'));
+        $this->assertStringContainsString('4 - 5 Vendor package files', $html);
+        foreach ([[$vendor, $vendor], [$vendor, ['function' => 'array_map']], [$app], []] as $trace) {
+            $this->assertStringNotContainsString('class="stack-filter"', $renderer->renderCallStack($error, $trace));
+        }
     }
 
     public function testRenderCallStack(): void
