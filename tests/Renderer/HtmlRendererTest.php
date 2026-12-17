@@ -65,6 +65,20 @@ final class HtmlRendererTest extends TestCase
         }
     }
 
+    public function testCspNonces(): void
+    {
+        $renderer = new HtmlRenderer();
+        $exception = new RuntimeException();
+        $configured = $renderer->withCspNonces('script"', 'style&');
+        $html = (string) $configured->renderVerbose($exception, $this->createServerRequestMock());
+        $this->assertSame(2, substr_count($html, '<script nonce="script&quot;">'));
+        $this->assertSame(2, substr_count($html, '<style nonce="style&amp;">'));
+        $this->assertStringNotContainsString(' style="', $html);
+        $this->assertStringContainsString('<style nonce="style&amp;">', (string) $configured->render($exception));
+        $this->assertStringNotContainsString(' nonce="', (string) $renderer->render($exception));
+        $this->assertStringNotContainsString(' nonce="', (string) $renderer->renderVerbose($exception));
+    }
+
     public function testNonVerboseOutput(): void
     {
         $renderer = new HtmlRenderer();

@@ -451,6 +451,15 @@ header .previous h3 {
     top: 51px;
 }
 
+.request #copied {
+    top: 10px;
+}
+
+.request .copy-clipboard {
+    right: 10px;
+    top: 5px;
+}
+
 #light-mode {
     display: none;
 }
