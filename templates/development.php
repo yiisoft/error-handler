@@ -9,6 +9,7 @@ use Yiisoft\ErrorHandler\Renderer\HtmlRenderer;
  * @var string|null $additionalCss
  * @var string|null $footer
  * @var Throwable $throwable
+ * @var list<Throwable> $traceExceptions
  * @var Throwable $displayThrowable
  * @var string|null $friendlyName
  * @var string $exceptionTitle
@@ -119,14 +120,26 @@ $theme = $_COOKIE['yii-exception-theme'] ?? '';
 </header>
 
 <main>
-    <div class="call-stack">
-        <?= $this->renderCallStack(
-            $displayThrowable,
-            $displayThrowable === $throwable && $throwable instanceof ErrorException
-                ? $throwable->getBacktrace()
-                : $displayThrowable->getTrace(),
-        ) ?>
-    </div>
+    <?php if (count($traceExceptions) > 1): ?>
+        <label id="trace-selector" hidden>
+            Stack trace
+            <select>
+                <?php foreach ($traceExceptions as $index => $exception): ?>
+                    <option value="<?= $index ?>">
+                        <?= $index + 1 ?>. <?= $this->htmlEncode($exception::class . ' — ' . $exception->getMessage()) ?>
+                    </option>
+                <?php endforeach ?>
+            </select>
+        </label>
+    <?php endif ?>
+    <?php foreach ($traceExceptions as $index => $exception): ?>
+        <div class="call-stack"<?= $index === 0 ? '' : ' hidden' ?>>
+            <?= $this->renderCallStack(
+                $exception,
+                $exception instanceof ErrorException ? $exception->getBacktrace() : $exception->getTrace(),
+            ) ?>
+        </div>
+    <?php endforeach ?>
     <?php if ($request && ($requestInfo = $this->renderRequest($request)) !== ''): ?>
         <div class="request">
             <h2>Request info</h2>
@@ -272,6 +285,21 @@ $theme = $_COOKIE['yii-exception-theme'] ?? '';
                 }
             }
         };
+
+        const selector = document.getElementById('trace-selector');
+        if (selector) {
+            const stacks = document.querySelectorAll('main > .call-stack');
+            const select = selector.querySelector('select');
+            selector.hidden = false;
+            select.addEventListener('change', () => {
+                stacks.forEach((stack, index) => {
+                    stack.hidden = index !== select.selectedIndex;
+                    if (!stack.hidden) {
+                        stack.querySelectorAll('.call-stack-item').forEach(refreshCallStackItemCode);
+                    }
+                });
+            });
+        }
 
         for (var i = 0, imax = callStackItems.length; i < imax; ++i) {
             let stackItem = callStackItems[i];

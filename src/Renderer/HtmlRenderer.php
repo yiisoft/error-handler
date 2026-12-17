@@ -22,6 +22,9 @@ use ReflectionException;
 use ReflectionFunction;
 use ReflectionMethod;
 
+use function array_pop;
+use function array_reverse;
+use function spl_object_id;
 use function array_values;
 use function dirname;
 use function extract;
@@ -231,6 +234,7 @@ final class HtmlRenderer implements ThrowableRendererInterface
             $friendlyName = ThrowableDescription::friendlyName($displayThrowable);
             $parameters['friendlyName'] = $friendlyName;
             $parameters['exceptionTitle'] = ThrowableDescription::formatName($displayThrowable::class, $friendlyName);
+            $parameters['traceExceptions'] = self::traceExceptions($t);
             $parameters['footer'] = $footer;
             $parameters['additionalCss'] = $cssFile === null ? null : (string) @file_get_contents($cssFile);
         }
@@ -523,6 +527,37 @@ final class HtmlRenderer implements ThrowableRendererInterface
         $anonymousPosition = strpos($value, '@anonymous');
 
         return $anonymousPosition !== false ? substr($value, 0, $anonymousPosition) : $value;
+    }
+
+    /**
+     * @return list<Throwable>
+     */
+    private static function traceExceptions(Throwable $throwable): array
+    {
+        $pending = [$throwable];
+        $exceptions = [];
+        $seen = [];
+        while ($pending !== []) {
+            $current = array_pop($pending);
+            $id = spl_object_id($current);
+            if (isset($seen[$id])) {
+                continue;
+            }
+            $seen[$id] = true;
+            if ($current instanceof CompositeException) {
+                foreach (array_reverse($current->getPreviousExceptions()) as $sibling) {
+                    $pending[] = $sibling;
+                }
+                $pending[] = $current->getFirstException();
+                continue;
+            }
+
+            $exceptions[] = $current;
+            if (($previous = $current->getPrevious()) !== null) {
+                $pending[] = $previous;
+            }
+        }
+        return $exceptions;
     }
 
     private static function resolveLocalFile(?string $path): ?string
