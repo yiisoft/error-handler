@@ -16,13 +16,16 @@ use Yiisoft\Http\Status;
 use function error_get_last;
 use function error_log;
 use function error_reporting;
+use function file_put_contents;
 use function function_exists;
 use function http_response_code;
 use function ini_set;
 use function register_shutdown_function;
 use function set_error_handler;
 use function set_exception_handler;
+use function str_ends_with;
 use function str_repeat;
+use function strlen;
 
 use const DEBUG_BACKTRACE_IGNORE_ARGS;
 use const PHP_SAPI;
@@ -32,6 +35,8 @@ use const PHP_SAPI;
  */
 final class ErrorHandler
 {
+    private const IS_CLI = PHP_SAPI === 'cli' || PHP_SAPI === 'phpdbg';
+
     /**
      * @var int The size of the reserved memory. A portion of memory is pre-allocated so that
      * when an out-of-memory issue occurs, the error handler is able to handle the error with
@@ -118,7 +123,7 @@ final class ErrorHandler
 
         $this->initializeOnce();
 
-        // Handles throwable that isn't caught otherwise, echo output and exit.
+        // Render uncaught throwables and exit.
         set_exception_handler(function (Throwable $t): void {
             if (!$this->enabled) {
                 return;
@@ -199,7 +204,7 @@ final class ErrorHandler
             }
         });
 
-        if (!(PHP_SAPI === 'cli' || PHP_SAPI === 'phpdbg')) {
+        if (!self::IS_CLI) {
             /**
              * @var string
              */
@@ -219,11 +224,8 @@ final class ErrorHandler
         }
         // Disable error capturing to avoid recursive errors while handling exceptions.
         $this->unregister();
-        // Set preventive HTTP status code to 500 in case error handling somehow fails and headers are sent.
-        http_response_code(Status::INTERNAL_SERVER_ERROR);
 
-        /** @psalm-suppress TaintedInput Escaping the output is the renderer's responsibility. */
-        echo $this->handle($t);
+        $this->renderError($t, self::IS_CLI);
 
         try {
             $this->eventDispatcher?->dispatch(new ApplicationError($t));
@@ -239,6 +241,39 @@ final class ErrorHandler
         );
 
         register_shutdown_function($handler);
+    }
+
+    private function renderError(Throwable $t, bool $isCli): void
+    {
+        if ($isCli) {
+            $this->writeToStderr((string) $this->handle($t));
+            return;
+        }
+
+        // Set the status before rendering in case the renderer sends headers or fails.
+        http_response_code(Status::INTERNAL_SERVER_ERROR);
+
+        /** @psalm-suppress TaintedInput Escaping the output is the renderer's responsibility. */
+        echo $this->handle($t);
+    }
+
+    private function writeToStderr(string $output): void
+    {
+        if ($output === '') {
+            return;
+        }
+
+        if (!function_exists('file_put_contents') || @file_put_contents('php://stderr', $output) !== strlen($output)) {
+            if (function_exists('error_log')) {
+                @error_log($output);
+            }
+            return;
+        }
+
+        // Avoid copying a potentially large report when memory is exhausted.
+        if (!str_ends_with($output, "\n")) {
+            @file_put_contents('php://stderr', "\n");
+        }
     }
 
     private function logDispatchFailure(Throwable $t): void

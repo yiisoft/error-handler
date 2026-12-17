@@ -31,4 +31,5 @@ $logger = new class extends AbstractLogger {
 
 $handler = new ErrorHandler(new PlainTextRenderer(), $logger, $dispatcher);
 $handler->register();
+echo '{"ok":true}', "\n";
 throw new RuntimeException('Application failed.');
