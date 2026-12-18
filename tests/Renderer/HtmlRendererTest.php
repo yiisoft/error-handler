@@ -1046,6 +1046,24 @@ final class HtmlRendererTest extends TestCase
         );
     }
 
+    public function testMappedCompositeTraceUsesDisplayedBacktrace(): void
+    {
+        $error = new ErrorException('message', 0, E_WARNING, '/container/Cart.php', 3, null, [
+            ['file' => '/container/Pay.php', 'line' => 5],
+            ['file' => 'C:\\SHOP\\Other.php', 'line' => 7],
+            ['file' => 'C:\\Shop-old\\Test.php', 'line' => 8],
+            ['file' => 'displayed.php'],
+        ]);
+        $renderer = new HtmlRenderer(traceFileMap: ['/container' => 'C:\\Shop'], projectRoot: 'c:/shop');
+        $html = (string) $renderer->renderVerbose(new CompositeException($error));
+        $this->assertSame(1, preg_match('~<textarea readonly[^>]*>(.*?)</textarea>~s', $html, $matches));
+        $this->assertSame(
+            ErrorException::class . " in Cart.php:3\n#0 Pay.php:5\n#1 Other.php:7\n#2 C:\\Shop-old\\Test.php:8\n#3 displayed.php",
+            $matches[1],
+        );
+        $this->assertStringContainsString('5. displayed.php', $html);
+    }
+
     public function testTraceFileMapAppliedInCallStack(): void
     {
         $renderer = new HtmlRenderer(

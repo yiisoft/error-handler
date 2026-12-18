@@ -56,6 +56,7 @@ use function str_starts_with;
 use function strip_tags;
 use function stripos;
 use function trim;
+use function strncasecmp;
 use function substr;
 use function strlen;
 use function count;
@@ -235,7 +236,7 @@ final class HtmlRenderer implements ThrowableRendererInterface
             $parameters['friendlyName'] = $friendlyName;
             $parameters['exceptionTitle'] = ThrowableDescription::formatName($displayThrowable::class, $friendlyName);
             $parameters['footer'] = $footer;
-            $parameters['traceText'] = $this->formatTrace($displayThrowable);
+            $parameters['formatTrace'] = $this->formatTrace(...);
             $parameters['additionalCss'] = $cssFile === null ? null : (string) @file_get_contents($cssFile);
         }
 
@@ -784,8 +785,27 @@ final class HtmlRenderer implements ThrowableRendererInterface
         }
 
         $prefix = rtrim(str_replace('\\', '/', $this->projectRoot), '/') . '/';
-        $path = str_replace('\\', '/', $file);
-        return str_starts_with($path, $prefix) ? substr($path, strlen($prefix)) : $file;
+        $length = strlen($prefix);
+        $windows = ($prefix[1] ?? '') === ':' || str_starts_with($prefix, '//');
+        foreach ([$file, $this->mapFilePath($file)] as $candidate) {
+            $path = str_replace('\\', '/', $candidate);
+            if (str_starts_with($path, $prefix)) {
+                return substr($path, $length);
+            }
+            if (strncasecmp($path, $prefix, $length) !== 0) {
+                continue;
+            }
+
+            // On POSIX, only fold case when both spellings resolve to the same directory.
+            if ($windows) {
+                return substr($path, $length);
+            }
+            $root = realpath($prefix);
+            if ($root !== false && $root === realpath(substr($path, 0, $length))) {
+                return substr($path, $length);
+            }
+        }
+        return $file;
     }
 
     private function mapFilePath(string $file): string

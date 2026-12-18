@@ -199,13 +199,14 @@ To replace an entire page, pass its PHP template path as `template` for producti
 
 #### Sharing a stack trace
 
-Use **Preview primary stack trace** to inspect or select the text copied by the exception card.
-It includes the primary exception class, source locations and calls. It omits messages, arguments,
+Use **Preview selected stack trace** to inspect or select the text copied by the exception card.
+It includes the selected exception class, source locations and calls. It omits messages, arguments,
 other exceptions, request data and logs. The separate cURL action can include sensitive request data.
 
 Pass the absolute project directory as `new HtmlRenderer(projectRoot: '/srv/shop')` to display
-`/srv/shop/src/Cart.php` as `src/Cart.php` in this text. Paths outside that directory and paths
-without a configured root stay unchanged. Review them before sharing. This setting leaves IDE links alone.
+`/srv/shop/src/Cart.php` as `src/Cart.php` in this text. The renderer tries both the original path and the path mapped
+by `traceFileMap` against the root. If neither matches, or no root is configured, the original path stays
+unchanged. Windows drive and UNC paths allow case differences. Review them before sharing. This setting leaves IDE links alone.
 
 ### Using a factory to create a response
 

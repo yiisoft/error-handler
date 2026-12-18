@@ -11,7 +11,7 @@ use Yiisoft\ErrorHandler\Renderer\HtmlRenderer;
  * @var Throwable $throwable
  * @var Throwable $displayThrowable
  * @var string|null $friendlyName
- * @var string $traceText
+ * @var Closure(Throwable): string $formatTrace
  * @var string $exceptionTitle
  * @var string $exceptionClass
  * @var string $exceptionMessage
@@ -105,14 +105,14 @@ $theme = $_COOKIE['yii-exception-theme'] ?? '';
         <?= $this->renderPreviousExceptions($throwable) ?>
 
         <details class="trace-preview">
-            <summary>Preview primary stack trace (without messages or arguments)</summary>
-            <textarea readonly rows="10" aria-label="Primary stack trace"><?= $this->htmlEncode($traceText) ?></textarea>
+            <summary>Preview selected stack trace (without messages or arguments)</summary>
+            <textarea readonly rows="10" aria-label="Selected stack trace"><?= $this->htmlEncode($formatTrace($displayThrowable)) ?></textarea>
         </details>
         <span class="trace-copied" role="status">Copied!</span>
 
         <a href="#"
            class="copy-clipboard"
-           title="Copy primary stack trace without messages or arguments"
+           title="Copy selected stack trace without messages or arguments"
         >
             <svg width="26" height="30" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M17.9998.333344H3.33317C1.8665.333344.666504 1.53334.666504 3.00001V20.3333c0 .7334.599996 1.3334 1.333336 1.3334.73333 0 1.33333-.6 1.33333-1.3334V4.33334c0-.73333.6-1.33333 1.33333-1.33333h13.3333c.7334 0 1.3334-.6 1.3334-1.33333 0-.733337-.6-1.333336-1.3334-1.333336zm5.3334 5.333336H8.6665c-1.46666 0-2.66666 1.2-2.66666 2.66666V27c0 1.4667 1.2 2.6667 2.66666 2.6667h14.6667c1.4666 0 2.6666-1.2 2.6666-2.6667V8.33334c0-1.46666-1.2-2.66666-2.6666-2.66666zM21.9998 27H9.99984c-.73333 0-1.33334-.6-1.33334-1.3333V9.66668c0-.73334.60001-1.33334 1.33334-1.33334H21.9998c.7334 0 1.3334.6 1.3334 1.33334V25.6667c0 .7333-.6 1.3333-1.3334 1.3333z" fill="#787878"/>
@@ -125,8 +125,8 @@ $theme = $_COOKIE['yii-exception-theme'] ?? '';
     <div class="call-stack">
         <?= $this->renderCallStack(
             $displayThrowable,
-            $displayThrowable === $throwable && $throwable instanceof ErrorException
-                ? $throwable->getBacktrace()
+            $displayThrowable instanceof ErrorException
+                ? $displayThrowable->getBacktrace()
                 : $displayThrowable->getTrace(),
         ) ?>
     </div>
