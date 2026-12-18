@@ -154,6 +154,28 @@ $renderer = new ConsoleRenderer(colors: $output->isDecorated());
 $output->write((string) $renderer->renderVerbose($exception), false, OutputInterface::OUTPUT_RAW);
 ```
 
+#### Content Security Policy
+
+Generate a fresh random nonce for each response. Pass it to the renderer and set the matching
+policy on the actual error response, even when rendering without a request.
+
+```php
+use Yiisoft\ErrorHandler\Renderer\HtmlRenderer;
+
+$nonce = base64_encode(random_bytes(16));
+$renderer = (new HtmlRenderer())->withCspNonces(scriptNonce: $nonce, styleNonce: $nonce);
+$data = $renderer->render($exception);
+$response = $data->addToResponse($response)->withHeader(
+    'Content-Security-Policy',
+    "default-src 'none'; script-src 'nonce-$nonce'; style-src 'nonce-$nonce'",
+);
+```
+
+If middleware owns the policy, use its nonce values and preserve its header on error responses.
+The two values can differ. Both default to null. Keep the cloned renderer local to the response.
+The development page (`renderVerbose()`) uses both values, while production uses only the style
+nonce. The example policy blocks external Google Fonts, so the browser uses fallback fonts.
+
 #### Customizing the development error page
 
 You can change colors and replace the footer while keeping the built-in layout and JavaScript.
@@ -181,6 +203,10 @@ individual colors for each theme.
 :root { --page-bg-color: ivory; }
 .dark-theme { --page-bg-color: #181818; }
 ```
+
+Custom footer and development templates receive `$scriptNonce` and `$styleNonce`.
+Apply the matching value to any inline assets you add, escaping it with `$this->htmlEncode()`.
+Omit the attribute when the value is null.
 
 The footer template replaces the entire footer. It has access to the same variables as the
 [development template](templates/development.php), including `$throwable`, the optional `$request`, and the

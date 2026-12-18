@@ -2,6 +2,7 @@
 
 ## 5.0.0 under development
 
+- Enh #187: Support CSP nonces on built-in HTML error pages (@samdark)
 - Chg #205: Render Markdown with Parsedown in safe mode and add `ConsoleRenderer` for CLI errors (@samdark)
 - Enh #84: Allow custom CSS and a footer template on the development error page (@samdark)
 - Enh #104, #168: Render exception class PHPDoc description with safe markdown links in HTML debug output (@dbuhonov, @vjik)

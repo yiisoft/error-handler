@@ -79,6 +79,9 @@ final class HtmlRenderer implements ThrowableRendererInterface
      */
     public readonly Closure $traceLinkGenerator;
 
+    private ?string $scriptNonce = null;
+    private ?string $styleNonce = null;
+
     private readonly SolutionRenderer $solutionRenderer;
 
     /**
@@ -187,11 +190,23 @@ final class HtmlRenderer implements ThrowableRendererInterface
         $this->traceLinkGenerator = $this->createTraceLinkGenerator($traceLink);
     }
 
+    /**
+     * Returns a renderer with the current response's CSP nonces for the built-in HTML templates.
+     */
+    public function withCspNonces(?string $scriptNonce = null, ?string $styleNonce = null): self
+    {
+        $new = clone $this;
+        $new->scriptNonce = $scriptNonce;
+        $new->styleNonce = $styleNonce;
+        return $new;
+    }
+
     public function render(Throwable $t, ?ServerRequestInterface $request = null): ErrorData
     {
         return new ErrorData(
             $this->renderTemplate($this->template, [
                 'request' => $request,
+                'styleNonce' => $this->styleNonce,
                 'throwable' => $t,
             ]),
             [Header::CONTENT_TYPE => self::CONTENT_TYPE],
@@ -213,6 +228,8 @@ final class HtmlRenderer implements ThrowableRendererInterface
             'exceptionClass' => $displayThrowable::class,
             'exceptionMessage' => $displayThrowable->getMessage(),
             'exceptionDescription' => $exceptionDescription,
+            'scriptNonce' => $this->scriptNonce,
+            'styleNonce' => $this->styleNonce,
             'solutions' => $this->solutionRenderer->render($displayThrowable, $this->renderDescription(...)),
         ];
 

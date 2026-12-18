@@ -5,6 +5,7 @@ use Yiisoft\ErrorHandler\Renderer\HtmlRenderer;
 use Yiisoft\ErrorHandler\ThrowableRendererInterface;
 
 /**
+ * @var string|null $styleNonce
  * @var Throwable $throwable
  * @var HtmlRenderer $this
  */
@@ -24,7 +25,7 @@ if (UserException::isUserException($throwable)) {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= $this->htmlEncode($name) ?></title>
 
-    <style>
+    <style<?= isset($styleNonce) ? ' nonce="' . $this->htmlEncode($styleNonce) . '"' : '' ?>>
         body {
             font: normal 9pt "Verdana";
             color: #000;
