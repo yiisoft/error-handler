@@ -48,6 +48,7 @@ use function unlink;
 
 use const DIRECTORY_SEPARATOR;
 use const PHP_VERSION_ID;
+use const E_WARNING;
 
 final class HtmlRendererTest extends TestCase
 {
@@ -1027,6 +1028,40 @@ final class HtmlRendererTest extends TestCase
         $renderer = new HtmlRenderer(traceFileMap: $traceFileMap);
         $result = $this->invokeMethod($renderer, 'mapFilePath', ['file' => $file]);
         $this->assertSame($expected, $result);
+    }
+
+    public function testShareableTrace(): void
+    {
+        $error = new ErrorException('secret message', 0, E_WARNING, '/srv/shop/cart.php', 3, null, [
+            ['file' => '/srv/shop/src/pay.php', 'line' => 5, 'function' => 'pay', 'args' => ['secret token']],
+            ['file' => '/srv/shop-old/job.php', 'function' => '{closure:/srv/shop/cart.php:3}'],
+            ['function' => 'array_map'],
+        ]);
+        $html = (string) (new HtmlRenderer(projectRoot: '/srv/shop/'))->renderVerbose($error);
+        $this->assertSame(1, preg_match('~<textarea readonly[^>]*>(.*?)</textarea>~s', $html, $matches));
+        $this->assertSame(
+            ErrorException::class . " in cart.php:3\n#0 src/pay.php:5 pay()\n#1 /srv/shop-old/job.php {closure}()\n"
+            . '#2 [internal function] array_map()',
+            $matches[1],
+        );
+    }
+
+    public function testMappedCompositeTraceUsesDisplayedBacktrace(): void
+    {
+        $error = new ErrorException('message', 0, E_WARNING, '/container/Cart.php', 3, null, [
+            ['file' => '/container/Pay.php', 'line' => 5],
+            ['file' => 'C:\\SHOP\\Other.php', 'line' => 7],
+            ['file' => 'C:\\Shop-old\\Test.php', 'line' => 8],
+            ['file' => 'displayed.php'],
+        ]);
+        $renderer = new HtmlRenderer(traceFileMap: ['/container' => 'C:\\Shop'], projectRoot: 'c:/shop');
+        $html = (string) $renderer->renderVerbose(new CompositeException($error));
+        $this->assertSame(1, preg_match('~<textarea readonly[^>]*>(.*?)</textarea>~s', $html, $matches));
+        $this->assertSame(
+            ErrorException::class . " in Cart.php:3\n#0 Pay.php:5\n#1 Other.php:7\n#2 C:\\Shop-old\\Test.php:8\n#3 displayed.php",
+            $matches[1],
+        );
+        $this->assertStringContainsString('5. displayed.php', $html);
     }
 
     public function testTraceFileMapAppliedInCallStack(): void

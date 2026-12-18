@@ -56,6 +56,8 @@ use function str_starts_with;
 use function strip_tags;
 use function stripos;
 use function trim;
+use function strncasecmp;
+use function substr;
 use function strlen;
 use function count;
 use function function_exists;
@@ -148,6 +150,7 @@ final class HtmlRenderer implements ThrowableRendererInterface
      * @param string|null $verboseCssFile Path to a trusted local CSS file appended to the development page styles.
      * @param string|null $verboseFooterTemplate Path to a trusted local PHP template that replaces the development
      * page footer.
+     * @param string|null $projectRoot Absolute directory to strip from paths in the shareable trace.
      * @param SolutionProviderInterface[] $solutionProviders Additional solutions for verbose output, in display order.
      *
      * @psalm-param array{
@@ -169,6 +172,7 @@ final class HtmlRenderer implements ThrowableRendererInterface
         private readonly ?string $verboseCssFile = null,
         private readonly ?string $verboseFooterTemplate = null,
         array $solutionProviders = [],
+        private readonly ?string $projectRoot = null,
     ) {
         $this->solutionRenderer = SolutionRenderer::fromProviders($solutionProviders);
         $this->defaultTemplatePath = dirname(__DIR__, 2) . '/templates';
@@ -232,6 +236,7 @@ final class HtmlRenderer implements ThrowableRendererInterface
             $parameters['friendlyName'] = $friendlyName;
             $parameters['exceptionTitle'] = ThrowableDescription::formatName($displayThrowable::class, $friendlyName);
             $parameters['footer'] = $footer;
+            $parameters['formatTrace'] = $this->formatTrace(...);
             $parameters['additionalCss'] = $cssFile === null ? null : (string) @file_get_contents($cssFile);
         }
 
@@ -750,6 +755,57 @@ final class HtmlRenderer implements ThrowableRendererInterface
 
         $this->vendorPaths = [];
         return $this->vendorPaths;
+    }
+
+    private function formatTrace(Throwable $exception): string
+    {
+        $lines = [
+            $this->removeAnonymous($exception::class) . ' in '
+            . $this->tracePath($exception->getFile()) . ':' . $exception->getLine(),
+        ];
+        $frames = $exception instanceof ErrorException ? $exception->getBacktrace() : $exception->getTrace();
+        foreach ($frames as $index => $frame) {
+            $location = isset($frame['file']) ? $this->tracePath($frame['file']) : '[internal function]';
+            if (isset($frame['line'])) {
+                $location .= ':' . $frame['line'];
+            }
+            $call = $this->removeAnonymous($frame['class'] ?? '') . ($frame['type'] ?? '');
+            $function = $frame['function'] ?? '';
+            // PHP 8.4 includes the absolute source location in closure names.
+            $call .= str_contains($function, '{closure') ? '{closure}' : $function;
+            $lines[] = "#$index $location" . ($call === '' ? '' : " $call()");
+        }
+        return implode("\n", $lines);
+    }
+
+    private function tracePath(string $file): string
+    {
+        if ($this->projectRoot === null || $this->projectRoot === '') {
+            return $file;
+        }
+
+        $prefix = rtrim(str_replace('\\', '/', $this->projectRoot), '/') . '/';
+        $length = strlen($prefix);
+        $windows = ($prefix[1] ?? '') === ':' || str_starts_with($prefix, '//');
+        foreach ([$file, $this->mapFilePath($file)] as $candidate) {
+            $path = str_replace('\\', '/', $candidate);
+            if (str_starts_with($path, $prefix)) {
+                return substr($path, $length);
+            }
+            if (strncasecmp($path, $prefix, $length) !== 0) {
+                continue;
+            }
+
+            // On POSIX, only fold case when both spellings resolve to the same directory.
+            if ($windows) {
+                return substr($path, $length);
+            }
+            $root = realpath($prefix);
+            if ($root !== false && $root === realpath(substr($path, 0, $length))) {
+                return substr($path, $length);
+            }
+        }
+        return $file;
     }
 
     private function mapFilePath(string $file): string
