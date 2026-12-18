@@ -22,6 +22,9 @@ use ReflectionException;
 use ReflectionFunction;
 use ReflectionMethod;
 
+use function array_slice;
+use function array_unshift;
+use function json_encode;
 use function array_pop;
 use function array_reverse;
 use function spl_object_id;
@@ -63,6 +66,7 @@ use function strlen;
 use function count;
 use function function_exists;
 
+use const JSON_INVALID_UTF8_SUBSTITUTE;
 use const DIRECTORY_SEPARATOR;
 use const ENT_QUOTES;
 use const EXTR_OVERWRITE;
@@ -234,7 +238,9 @@ final class HtmlRenderer implements ThrowableRendererInterface
             $friendlyName = ThrowableDescription::friendlyName($displayThrowable);
             $parameters['friendlyName'] = $friendlyName;
             $parameters['exceptionTitle'] = ThrowableDescription::formatName($displayThrowable::class, $friendlyName);
-            $parameters['traceExceptions'] = self::traceExceptions($t);
+            $exceptions = self::traceExceptions($t);
+            $parameters['traceExceptions'] = $exceptions;
+            $parameters['traceData'] = $this->secondaryTraces(array_slice($exceptions, 1));
             $parameters['footer'] = $footer;
             $parameters['additionalCss'] = $cssFile === null ? null : (string) @file_get_contents($cssFile);
         }
@@ -527,6 +533,59 @@ final class HtmlRenderer implements ThrowableRendererInterface
         $anonymousPosition = strpos($value, '@anonymous');
 
         return $anonymousPosition !== false ? substr($value, 0, $anonymousPosition) : $value;
+    }
+
+    /**
+     * Keep the standalone page small by storing shared source excerpts once. The browser
+     * builds the secondary stack only when selected, without expanding argument values.
+     *
+     * @param list<Throwable> $exceptions
+     */
+    private function secondaryTraces(array $exceptions): string
+    {
+        $sourceIds = $sources = $traces = [];
+        foreach ($exceptions as $exception) {
+            $frames = $exception instanceof ErrorException ? $exception->getBacktrace() : $exception->getTrace();
+            array_unshift($frames, ['file' => $exception->getFile(), 'line' => $exception->getLine()]);
+            $items = [];
+            foreach ($frames as $index => $frame) {
+                $file = $frame['file'] ?? null;
+                $line = $frame['line'] ?? null;
+                $location = $file === null ? '[internal function]' : $this->mapFilePath($file);
+                $source = null;
+                if ($file !== null && $line !== null) {
+                    $location .= ':' . $line;
+                    $limit = $index === 0 ? $this->maxSourceLines : $this->maxTraceLines;
+                    $source = $sourceIds["$file:$line:$limit"] ??= count($sources);
+                    $sources[$source] ??= self::sourceExcerpt($file, $line, $limit);
+                }
+                $call = $this->removeAnonymous($frame['class'] ?? '') . ($frame['type'] ?? '') . ($frame['function'] ?? '');
+                $items[] = ['label' => $location . ($call === '' ? '' : " $call()"), 'source' => $source];
+            }
+            $traces[] = $items;
+        }
+
+        return (string) json_encode(['sources' => $sources, 'traces' => $traces], JSON_INVALID_UTF8_SUBSTITUTE);
+    }
+
+    private static function sourceExcerpt(string $file, int $line, int $limit): string
+    {
+        if ($line < 1 || $limit < 1 || str_contains($file, "\0") || !is_file($file)) {
+            return '';
+        }
+
+        $lines = @file($file);
+        if ($lines === false || !isset($lines[$line - 1])) {
+            return '';
+        }
+
+        $start = max(0, $line - 1 - (int) ($limit / 2));
+        $excerpt = '';
+        foreach (array_slice($lines, $start, $limit, true) as $index => $text) {
+            $number = $index + 1;
+            $excerpt .= ($number === $line ? '> ' : '  ') . $number . '  ' . $text;
+        }
+        return $excerpt;
     }
 
     /**

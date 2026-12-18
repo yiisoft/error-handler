@@ -9,6 +9,7 @@ use Yiisoft\ErrorHandler\Renderer\HtmlRenderer;
  * @var string|null $additionalCss
  * @var string|null $footer
  * @var Throwable $throwable
+ * @var string $traceData
  * @var list<Throwable> $traceExceptions
  * @var Throwable $displayThrowable
  * @var string|null $friendlyName
@@ -125,21 +126,29 @@ $theme = $_COOKIE['yii-exception-theme'] ?? '';
             Stack trace
             <select>
                 <?php foreach ($traceExceptions as $index => $exception): ?>
-                    <option value="<?= $index ?>">
+                    <option
+                        value="<?= $index ?>"
+                        data-class="<?= $this->htmlEncode($this->removeAnonymous($exception::class)) ?>"
+                        <?php if ($index > 0 && isset($formatTrace)): ?>
+                            <?php /** @var Closure(Throwable): string $formatTrace */ ?>
+                            data-copy="<?= $this->htmlEncode($formatTrace($exception)) ?>"
+                        <?php endif ?>
+                    >
                         <?= $index + 1 ?>. <?= $this->htmlEncode($exception::class . ' — ' . $exception->getMessage()) ?>
                     </option>
                 <?php endforeach ?>
             </select>
         </label>
+        <div class="call-stack" id="secondary-stack" data-traces="<?= $this->htmlEncode($traceData) ?>" hidden></div>
     <?php endif ?>
-    <?php foreach ($traceExceptions as $index => $exception): ?>
-        <div class="call-stack"<?= $index === 0 ? '' : ' hidden' ?>>
-            <?= $this->renderCallStack(
-                $exception,
-                $exception instanceof ErrorException ? $exception->getBacktrace() : $exception->getTrace(),
-            ) ?>
-        </div>
-    <?php endforeach ?>
+    <div class="call-stack">
+        <?= $this->renderCallStack(
+            $displayThrowable,
+            $displayThrowable instanceof ErrorException
+                ? $displayThrowable->getBacktrace()
+                : $displayThrowable->getTrace(),
+        ) ?>
+    </div>
     <?php if ($request && ($requestInfo = $this->renderRequest($request)) !== ''): ?>
         <div class="request">
             <h2>Request info</h2>
@@ -288,17 +297,60 @@ $theme = $_COOKIE['yii-exception-theme'] ?? '';
 
         const selector = document.getElementById('trace-selector');
         if (selector) {
-            const stacks = document.querySelectorAll('main > .call-stack');
+            const secondary = document.getElementById('secondary-stack');
+            const primary = secondary.nextElementSibling;
             const select = selector.querySelector('select');
-            selector.hidden = false;
-            select.addEventListener('change', () => {
-                stacks.forEach((stack, index) => {
-                    stack.hidden = index !== select.selectedIndex;
-                    if (!stack.hidden) {
-                        stack.querySelectorAll('.call-stack-item').forEach(refreshCallStackItemCode);
+            const clipboard = document.querySelector('.exception-card textarea');
+            const copyButton = document.querySelector('.exception-card .copy-clipboard');
+            const setTraceText = text => {
+                clipboard.value = text;
+                if (copyButton.hasAttribute('data-clipboard')) {
+                    copyButton.dataset.clipboard = text;
+                }
+            };
+            const initialText = clipboard.value;
+            let data;
+
+            const showTrace = () => {
+                const index = select.selectedIndex;
+                primary.hidden = index !== 0;
+                secondary.hidden = index === 0;
+                secondary.replaceChildren();
+                if (index === 0) {
+                    setTraceText(initialText);
+                    primary.querySelectorAll('.call-stack-item').forEach(refreshCallStackItemCode);
+                    return;
+                }
+
+                data ??= JSON.parse(secondary.dataset.traces);
+                const option = select.options[index];
+                const labels = [];
+                const list = document.createElement('ul');
+                for (const frame of data.traces[index - 1]) {
+                    labels.push(frame.label);
+                    const item = document.createElement('li');
+                    const excerpt = data.sources[frame.source];
+                    const label = document.createElement(excerpt ? 'summary' : 'div');
+                    label.className = 'element-wrap';
+                    label.textContent = frame.label;
+                    if (excerpt) {
+                        const details = document.createElement('details');
+                        const code = document.createElement('pre');
+                        code.textContent = excerpt;
+                        details.open = true;
+                        details.append(label, code);
+                        item.append(details);
+                    } else {
+                        item.append(label);
                     }
-                });
-            });
+                    list.append(item);
+                }
+                secondary.append(list);
+                setTraceText(option.dataset.copy ?? option.dataset.class + ' in ' + labels.join('\n'));
+            };
+            selector.hidden = false;
+            select.addEventListener('change', showTrace);
+            showTrace();
         }
 
         for (var i = 0, imax = callStackItems.length; i < imax; ++i) {
