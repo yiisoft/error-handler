@@ -204,6 +204,10 @@ individual colors for each theme.
 .dark-theme { --page-bg-color: #181818; }
 ```
 
+Custom footer and development templates receive `$scriptNonce` and `$styleNonce`.
+Apply the matching value to any inline assets you add, escaping it with `$this->htmlEncode()`.
+Omit the attribute when the value is null.
+
 The footer template replaces the entire footer. It has access to the same variables as the
 [development template](templates/development.php), including `$throwable`, the optional `$request`, and the
 renderer as `$this`. For example, you can keep the server link alongside your own documentation link.

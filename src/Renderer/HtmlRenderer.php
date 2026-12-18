@@ -228,6 +228,8 @@ final class HtmlRenderer implements ThrowableRendererInterface
             'exceptionClass' => $displayThrowable::class,
             'exceptionMessage' => $displayThrowable->getMessage(),
             'exceptionDescription' => $exceptionDescription,
+            'scriptNonce' => $this->scriptNonce,
+            'styleNonce' => $this->styleNonce,
             'solutions' => $this->solutionRenderer->render($displayThrowable, $this->renderDescription(...)),
         ];
 
@@ -244,8 +246,6 @@ final class HtmlRenderer implements ThrowableRendererInterface
             }
 
             $friendlyName = ThrowableDescription::friendlyName($displayThrowable);
-            $parameters['scriptNonce'] = $this->scriptNonce;
-            $parameters['styleNonce'] = $this->styleNonce;
             $parameters['friendlyName'] = $friendlyName;
             $parameters['exceptionTitle'] = ThrowableDescription::formatName($displayThrowable::class, $friendlyName);
             $parameters['footer'] = $footer;

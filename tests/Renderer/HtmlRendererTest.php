@@ -79,6 +79,16 @@ final class HtmlRendererTest extends TestCase
         $this->assertStringNotContainsString(' nonce="', (string) $renderer->renderVerbose($exception));
     }
 
+    public function testFooterReceivesBothCspNonces(): void
+    {
+        $renderer = (new HtmlRenderer(verboseFooterTemplate: __DIR__ . '/../Support/footer.php'))
+            ->withCspNonces('script-value', 'style-value');
+        $html = (string) $renderer->renderVerbose(new RuntimeException());
+
+        $this->assertStringContainsString('<script nonce="script-value"></script>', $html);
+        $this->assertStringContainsString('<style nonce="style-value"></style>', $html);
+    }
+
     public function testNonVerboseOutput(): void
     {
         $renderer = new HtmlRenderer();
