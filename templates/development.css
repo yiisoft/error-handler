@@ -205,7 +205,7 @@ a:hover {
 
 /* header */
 header {
-    padding: 65px 100px 270px 100px;
+    padding: 65px 100px 70px 100px;
     background: var(--header-bg-color);
 }
 
@@ -457,7 +457,6 @@ header .previous h3 {
 /* end header */
 
 main {
-    margin-top: -200px;
     margin-left: 100px;
     margin-right: 100px;
 }

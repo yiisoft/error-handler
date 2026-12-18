@@ -348,7 +348,6 @@ final class HtmlRenderer implements ThrowableRendererInterface
                     $parameters,
                 );
             } else {
-                $hasApplicationFrame = $hasApplicationFrame || $file !== null;
                 $application[$index] = $this->renderCallStackItem(
                     $file,
                     $line,
@@ -359,6 +358,9 @@ final class HtmlRenderer implements ThrowableRendererInterface
                     false,
                     $parameters,
                 );
+                if ($file !== null && $application[$index] !== '') {
+                    $hasApplicationFrame = true;
+                }
             }
         }
 
