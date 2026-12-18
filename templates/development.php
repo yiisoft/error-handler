@@ -129,8 +129,8 @@ $theme = $_COOKIE['yii-exception-theme'] ?? '';
                     <option
                         value="<?= $index ?>"
                         data-class="<?= $this->htmlEncode($this->removeAnonymous($exception::class)) ?>"
+                        <?php /** @var (Closure(Throwable): string)|null $formatTrace */ ?>
                         <?php if ($index > 0 && isset($formatTrace)): ?>
-                            <?php /** @var Closure(Throwable): string $formatTrace */ ?>
                             data-copy="<?= $this->htmlEncode($formatTrace($exception)) ?>"
                         <?php endif ?>
                     >
