@@ -48,6 +48,7 @@ use function unlink;
 
 use const DIRECTORY_SEPARATOR;
 use const PHP_VERSION_ID;
+use const E_WARNING;
 
 final class HtmlRendererTest extends TestCase
 {
@@ -569,6 +570,38 @@ final class HtmlRendererTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage($exceptionMessage);
         $renderer->renderVerbose($exception, $this->createServerRequestMock());
+    }
+
+    public function testTraceSelectorIncludesCausesAndCompositeSiblingsOnce(): void
+    {
+        $cause = new ErrorException('cause <tag>', 0, E_WARNING, 'source.php', 5, null, [
+            ['file' => 'cause-frame.php', 'line' => 1],
+        ]);
+        $first = new RuntimeException('wrapper', 0, $cause);
+        $sibling = new Exception('sibling', 0, $cause);
+        $renderer = new HtmlRenderer();
+        $html = (string) $renderer->renderVerbose(new CompositeException($first, $sibling));
+
+        $this->assertMatchesRegularExpression('~<select>.*?wrapper.*?cause &lt;tag&gt;.*?sibling.*?</select>~s', $html);
+        $this->assertSame(1, substr_count($html, '<div class="call-stack">'));
+        $this->assertStringContainsString('id="secondary-stack"', $html);
+        $this->assertStringContainsString('cause-frame.php', $html);
+        $this->assertStringNotContainsString('<select>', (string) $renderer->renderVerbose(new Exception()));
+    }
+
+    public function testSecondaryStacksShareSourceExcerpts(): void
+    {
+        $exceptions = [];
+        for ($i = 0; $i < 50; $i++) {
+            $exceptions[] = new ErrorException("sibling $i", 0, E_WARNING, __FILE__, 10, null, []);
+        }
+        $error = new CompositeException(new RuntimeException(), ...$exceptions);
+        $html = (string) (new HtmlRenderer())->renderVerbose($error);
+        $this->assertSame(1, preg_match('~data-traces="([^"]+)"~', $html, $matches));
+        $data = json_decode(html_entity_decode($matches[1]), true);
+        $this->assertCount(50, $data['traces']);
+        $this->assertCount(1, $data['sources']);
+        $this->assertStringContainsString('> 10 ', reset($data['sources']));
     }
 
     public function testRenderPreviousExceptions(): void
