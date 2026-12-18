@@ -205,7 +205,7 @@ a:hover {
 
 /* header */
 header {
-    padding: 65px 100px 270px 100px;
+    padding: 65px 100px 70px 100px;
     background: var(--header-bg-color);
 }
 
@@ -507,6 +507,17 @@ main {
 }
 
 /* call stack */
+.call-stack.application-only [data-vendor],
+.call-stack.application-only .call-stack-vendor-group {
+    display: none;
+}
+
+.stack-filter:not([hidden]) {
+    display: inline-block;
+    margin-bottom: 1em;
+    cursor: pointer;
+}
+
 .call-stack ul li,
 .request {
     border: 2px solid var(--border-color);
@@ -514,10 +525,6 @@ main {
     background: var(--bg-color);
     margin-bottom: 30px;
     border-radius: 3px;
-}
-
-.call-stack > ul > li:first-child {
-    margin-top: -200px;
 }
 
 .call-stack > ul > li:last-child {

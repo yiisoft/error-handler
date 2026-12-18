@@ -217,6 +217,35 @@ $theme = $_COOKIE['yii-exception-theme'] ?? '';
         const codeBlocks = document.querySelectorAll('.exception-description pre code,.codeBlock');
         const callStackItems = document.getElementsByClassName('call-stack-item');
 
+        document.querySelectorAll('.call-stack').forEach(stack => {
+            const filter = stack.querySelector('.stack-filter');
+            const groups = stack.querySelectorAll('.call-stack-vendor-group');
+            const showFullStack = () => {
+                stack.classList.remove('application-only');
+                groups.forEach(group => {
+                    group.querySelector('.call-stack-vendor-items').style.display = 'block';
+                    group.querySelector('.call-stack-vendor-state').innerText = '–';
+                });
+            };
+
+            if (!filter) {
+                showFullStack();
+                return;
+            }
+
+            const checkbox = filter.querySelector('input');
+            const update = () => {
+                if (checkbox.checked) {
+                    showFullStack();
+                } else {
+                    stack.classList.add('application-only');
+                }
+            };
+            filter.hidden = false;
+            checkbox.addEventListener('change', update);
+            update();
+        });
+
         // If there are grouped vendor package files
         const vendorCollapse = document.getElementsByClassName('call-stack-vendor-collapse');
         for (let i = 0, imax = vendorCollapse.length; i < imax; ++i) {

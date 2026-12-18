@@ -29,6 +29,7 @@ HTML;
  */
 ?>
 <li class="<?= (!empty($lines) && ($index === 1 || !$isVendorFile)) ? 'application ' : '' ?>call-stack-item"
+    <?= $isVendorFile ? 'data-vendor' : '' ?>
     data-line="<?= (int) $line - $begin ?>">
     <div class="element-wrap">
         <div class="flex-1 mw-100">

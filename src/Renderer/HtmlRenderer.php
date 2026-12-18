@@ -298,6 +298,7 @@ final class HtmlRenderer implements ThrowableRendererInterface
      */
     public function renderCallStack(Throwable $t, array $trace = []): string
     {
+        $hasApplicationFrame = false;
         $application = $vendor = [];
         $application[1] = $this->renderCallStackItem(
             $t->getFile(),
@@ -357,10 +358,14 @@ final class HtmlRenderer implements ThrowableRendererInterface
                     false,
                     $parameters,
                 );
+                if ($file !== null && $application[$index] !== '') {
+                    $hasApplicationFrame = true;
+                }
             }
         }
 
         return $this->renderTemplate($this->defaultTemplatePath . '/_call-stack-items.php', [
+            'canFilter' => $hasApplicationFrame && $vendor !== [],
             'applicationItems' => $application,
             'vendorItemGroups' => $this->groupVendorCallStackItems($vendor),
         ]);
